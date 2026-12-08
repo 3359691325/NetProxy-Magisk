@@ -1,0 +1,10 @@
+{
+  "auto_start": false,
+  "wifi": {
+    "enabled": false,
+    "mode": "blacklist",
+    "blacklist": [],
+    "whitelist": [],
+    "proxy_on_non_wifi": true
+  }
+}
