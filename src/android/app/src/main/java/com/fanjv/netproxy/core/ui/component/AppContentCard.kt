@@ -7,11 +7,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -24,6 +24,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
+internal fun elevatedCardFill(): Color = if (colorScheme.background.luminance() < 0.5f) {
+    colorScheme.surfaceContainer
+} else {
+    Color.White
+}
+
+@Composable
 internal fun AppContentCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = CardDefaults.CornerRadius,
@@ -33,18 +40,31 @@ internal fun AppContentCard(
     onLongPress: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val radius = cornerRadius + 8.dp
-    val surface = colorScheme.surfaceContainer
-    val fill = if (selected) colorScheme.primary.copy(alpha = 0.14f).compositeOver(surface) else surface
-    val rim = if (selected) colorScheme.primary.copy(alpha = 0.55f) else contentCardRim()
+    val radius = cornerRadius + 6.dp
+    val isDark = colorScheme.background.luminance() < 0.5f
+    val surface = elevatedCardFill()
+    val fill = if (selected) colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f).compositeOver(surface) else surface
+    val rim = if (selected) colorScheme.primary.copy(alpha = 0.52f) else contentCardRim()
+    val shape = RoundedCornerShape(radius)
     Card(
-        modifier = modifier.border(
-            width = 0.75.dp,
-            brush = Brush.verticalGradient(
-                listOf(rim, rim.copy(alpha = rim.alpha * 0.35f)),
+        modifier = modifier
+            .then(
+                if (!isDark) {
+                    Modifier.shadow(
+                        elevation = 2.dp,
+                        shape = shape,
+                        ambientColor = Color(0x14000000),
+                        spotColor = Color(0x12000000),
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .border(
+                width = if (selected) 1.dp else 0.6.dp,
+                color = rim,
+                shape = shape,
             ),
-            shape = RoundedCornerShape(radius),
-        ),
         cornerRadius = radius,
         insideMargin = insideMargin,
         colors = CardDefaults.defaultColors(color = fill),
@@ -58,9 +78,9 @@ internal fun AppContentCard(
 
 @Composable
 internal fun contentCardRim(): Color = if (colorScheme.background.luminance() < 0.5f) {
-    Color.White.copy(alpha = 0.16f)
+    Color.White.copy(alpha = 0.12f)
 } else {
-    colorScheme.onSurface.copy(alpha = 0.09f)
+    Color(0x0F000000)
 }
 
 internal fun Modifier.contentCardSegmentRim(radius: Dp, first: Boolean, last: Boolean, color: Color): Modifier =
@@ -82,7 +102,7 @@ internal fun Modifier.contentCardSegmentRim(radius: Dp, first: Boolean, last: Bo
         }
         onDrawWithContent {
             drawContent()
-            // Open edges only draw the sides, so consecutive lazy rows have no divider.
+            // Open edges only draw the sides, so consecutive lazy rows have no outer horizontal seam.
             if (size.width > width && size.height > width) {
                 clipRect { drawPath(path, color, style = Stroke(width)) }
             }

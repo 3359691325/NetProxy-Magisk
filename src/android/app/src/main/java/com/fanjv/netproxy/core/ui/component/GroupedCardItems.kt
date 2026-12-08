@@ -1,16 +1,19 @@
 package com.fanjv.netproxy.core.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -28,7 +31,7 @@ private fun CardSegment(
     isFirst: Boolean,
     isLast: Boolean,
     modifier: Modifier = Modifier,
-    color: Color = MiuixTheme.colorScheme.surfaceContainer,
+    color: Color = elevatedCardFill(),
     contentColor: Color = MiuixTheme.colorScheme.onSurfaceContainer,
     cornerRadius: Dp = 16.dp,
     outerHorizontalPadding: Dp = 0.dp,
@@ -37,9 +40,11 @@ private fun CardSegment(
     insidePadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val radius = cornerRadius + 8.dp
+    val radius = cornerRadius + 6.dp
     val topCornerRadius = if (isFirst) radius else 0.dp
     val bottomCornerRadius = if (isLast) radius else 0.dp
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0x10000000)
     val rim = Modifier.contentCardSegmentRim(radius, isFirst, isLast, contentCardRim())
     val background = if (topCornerRadius == 0.dp && bottomCornerRadius == 0.dp) {
         Modifier.background(color)
@@ -66,8 +71,18 @@ private fun CardSegment(
                 .then(rim)
                 .then(background)
                 .padding(insidePadding),
-            content = content,
-        )
+        ) {
+            content()
+            if (!isLast) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 62.dp, end = 16.dp)
+                        .height(0.5.dp)
+                        .background(dividerColor),
+                )
+            }
+        }
     }
 }
 
@@ -101,7 +116,7 @@ fun LazyListScope.groupedCardSection(
     keyPrefix: String,
     title: @Composable () -> String,
     items: List<CardItem>,
-    titleTopPadding: Dp = 20.dp,
+    titleTopPadding: Dp = 16.dp,
     outerBottomPadding: Dp = 0.dp,
 ) {
     item(key = "$keyPrefix:title") {
@@ -109,9 +124,9 @@ fun LazyListScope.groupedCardSection(
             text = title(),
             insideMargin = PaddingValues(
                 start = 16.dp,
-                top = titleTopPadding + 2.dp,
+                top = titleTopPadding,
                 end = 16.dp,
-                bottom = 10.dp,
+                bottom = 8.dp,
             ),
         )
     }

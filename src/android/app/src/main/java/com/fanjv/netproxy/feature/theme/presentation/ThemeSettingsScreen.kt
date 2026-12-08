@@ -68,6 +68,8 @@ import com.fanjv.netproxy.core.ui.component.chromeIcon
 import com.fanjv.netproxy.core.ui.component.contentCardRim
 import com.fanjv.netproxy.core.ui.component.groupedCardItems
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
 import com.fanjv.netproxy.core.ui.theme.GlassBlurStyle
 import com.fanjv.netproxy.core.ui.theme.keyColorOptions
@@ -123,7 +125,7 @@ internal fun ThemeSettingsScreen(
                     .scrollEndHaptic()
                     .overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 14.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
@@ -148,11 +150,9 @@ internal fun ThemeSettingsScreen(
                                 title = stringResource(R.string.settings_glass_blur_style),
                                 items = blurLabels,
                                 startAction = {
-                                    Icon(
-                                        Icons.Rounded.BlurOn,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = null,
-                                        tint = colorScheme.onBackground
+                                    TelegramIconBadge(
+                                        imageVector = Icons.Rounded.BlurOn,
+                                        backgroundColor = TelegramBadgeColors.Purple,
                                     )
                                 },
                                 selectedIndex = blurStyles.indexOfFirst { it.name == theme.glassBlurStyle }
@@ -171,11 +171,9 @@ internal fun ThemeSettingsScreen(
                                     title = stringResource(R.string.settings_glass_blur_intensity),
                                     summary = stringResource(R.string.settings_glass_blur_intensity_summary),
                                     startAction = {
-                                        Icon(
-                                            Icons.Rounded.BlurOn,
-                                            modifier = Modifier.padding(end = 6.dp),
-                                            contentDescription = null,
-                                            tint = colorScheme.onBackground
+                                        TelegramIconBadge(
+                                            imageVector = Icons.Rounded.BlurOn,
+                                            backgroundColor = TelegramBadgeColors.Indigo,
                                         )
                                     },
                                     endActions = {
@@ -211,11 +209,9 @@ internal fun ThemeSettingsScreen(
                             SwitchPreference(
                                 title = stringResource(R.string.settings_monet),
                                 startAction = {
-                                    Icon(
-                                        Icons.Rounded.Wallpaper,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = null,
-                                        tint = colorScheme.onBackground
+                                    TelegramIconBadge(
+                                        imageVector = Icons.Rounded.Wallpaper,
+                                        backgroundColor = TelegramBadgeColors.Blue,
                                     )
                                 },
                                 checked = theme.miuixMonet,
@@ -247,11 +243,9 @@ internal fun ThemeSettingsScreen(
                                     title = stringResource(R.string.settings_key_color),
                                     items = colorItems,
                                     startAction = {
-                                        Icon(
-                                            Icons.Rounded.Colorize,
-                                            modifier = Modifier.padding(end = 6.dp),
-                                            contentDescription = null,
-                                            tint = colorScheme.onBackground
+                                        TelegramIconBadge(
+                                            imageVector = Icons.Rounded.Colorize,
+                                            backgroundColor = TelegramBadgeColors.Pink,
                                         )
                                     },
                                     selectedIndex = colorValues.indexOf(theme.keyColor)
@@ -268,11 +262,9 @@ internal fun ThemeSettingsScreen(
                                         title = stringResource(R.string.settings_color_style),
                                         items = styles.map { it.name },
                                         startAction = {
-                                            Icon(
-                                                Icons.Rounded.Style,
-                                                modifier = Modifier.padding(end = 6.dp),
-                                                contentDescription = null,
-                                                tint = colorScheme.onBackground
+                                            TelegramIconBadge(
+                                                imageVector = Icons.Rounded.Style,
+                                                backgroundColor = TelegramBadgeColors.Orange,
                                             )
                                         },
                                         selectedIndex = styles.indexOfFirst { it.name == theme.colorStyle }
@@ -297,11 +289,9 @@ internal fun ThemeSettingsScreen(
                                         items = specs,
                                         enabled = specs.size > 1,
                                         startAction = {
-                                            Icon(
-                                                Icons.Rounded.Palette,
-                                                modifier = Modifier.padding(end = 6.dp),
-                                                contentDescription = null,
-                                                tint = colorScheme.onBackground
+                                            TelegramIconBadge(
+                                                imageVector = Icons.Rounded.Palette,
+                                                backgroundColor = TelegramBadgeColors.Cyan,
                                             )
                                         },
                                         selectedIndex = specs.indexOf(theme.colorSpec).coerceAtLeast(0),
@@ -326,11 +316,9 @@ internal fun ThemeSettingsScreen(
                                 title = stringResource(R.string.settings_page_scale),
                                 summary = stringResource(R.string.settings_page_scale_summary),
                                 startAction = {
-                                    Icon(
-                                        Icons.Rounded.AspectRatio,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = null,
-                                        tint = colorScheme.onBackground
+                                    TelegramIconBadge(
+                                        imageVector = Icons.Rounded.AspectRatio,
+                                        backgroundColor = TelegramBadgeColors.Green,
                                     )
                                 },
                                 endActions = {
