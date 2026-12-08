@@ -284,6 +284,8 @@
     <string name="color_blue_grey">Blue grey</string>
     <string name="color_sakura">Sakura</string>
     <string name="settings_glass_blur_style">Glass blur style</string>
+    <string name="settings_glass_blur_intensity">Glass blur intensity</string>
+    <string name="settings_glass_blur_intensity_summary">Adjust bottom navigation bar blur strength</string>
     <string name="glass_blur_liquid">Liquid glass</string>
     <string name="glass_blur_crystal">Crystal clear</string>
     <string name="glass_blur_frosted">Deep frosted</string>

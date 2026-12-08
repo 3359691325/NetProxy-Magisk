@@ -162,6 +162,51 @@ internal fun ThemeSettingsScreen(
                                 }
                             )
                         })
+                        if (theme.glassBlurStyle != GlassBlurStyle.Off.name) {
+                            add(CardItem("glassBlurIntensity") {
+                                var blurSlider by remember(theme.glassBlurIntensity) {
+                                    mutableFloatStateOf(theme.glassBlurIntensity)
+                                }
+                                ArrowPreference(
+                                    title = stringResource(R.string.settings_glass_blur_intensity),
+                                    summary = stringResource(R.string.settings_glass_blur_intensity_summary),
+                                    startAction = {
+                                        Icon(
+                                            Icons.Rounded.BlurOn,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = null,
+                                            tint = colorScheme.onBackground
+                                        )
+                                    },
+                                    endActions = {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.percentage_value,
+                                                (blurSlider * 100).toInt(),
+                                            ),
+                                            color = colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    bottomAction = {
+                                        Slider(
+                                            value = blurSlider,
+                                            onValueChange = {
+                                                blurSlider = it
+                                                viewModel.setGlassBlurIntensity(it)
+                                            },
+                                            onValueChangeFinished = {
+                                                viewModel.setGlassBlurIntensity(blurSlider)
+                                            },
+                                            valueRange = 0f..1f,
+                                            showKeyPoints = true,
+                                            keyPoints = listOf(0f, 0.25f, 0.5f, 0.75f, 1f),
+                                            magnetThreshold = 0.02f,
+                                            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                        )
+                                    },
+                                )
+                            })
+                        }
                         add(CardItem("enabled") {
                             SwitchPreference(
                                 title = stringResource(R.string.settings_monet),

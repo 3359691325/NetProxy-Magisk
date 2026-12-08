@@ -23,7 +23,9 @@ internal class ThemePreferenceStore(
                 ?: AppThemeDefaults.colorSpec.name,
             pageScale = prefs.getFloat("page_scale", 1.0f),
             glassBlurStyle = prefs.getString("glass_blur_style", AppThemeDefaults.glassBlurStyle.name)
-                ?: AppThemeDefaults.glassBlurStyle.name
+                ?: AppThemeDefaults.glassBlurStyle.name,
+            glassBlurIntensity = prefs.getFloat("glass_blur_intensity", AppThemeDefaults.glassBlurIntensity)
+                .coerceIn(0f, 1f),
         )
     }
 
@@ -33,6 +35,7 @@ internal class ThemePreferenceStore(
     fun setColorSpec(spec: String) = prefs.edit { putString("color_spec", spec) }
     fun setPageScale(scale: Float) = prefs.edit { putFloat("page_scale", scale) }
     fun setGlassBlurStyle(style: String) = prefs.edit { putString("glass_blur_style", style) }
+    fun setGlassBlurIntensity(intensity: Float) = prefs.edit { putFloat("glass_blur_intensity", intensity.coerceIn(0f, 1f)) }
 }
 
 internal data class ThemePreferencesSnapshot(
@@ -42,4 +45,5 @@ internal data class ThemePreferencesSnapshot(
     val colorSpec: String,
     val pageScale: Float,
     val glassBlurStyle: String = AppThemeDefaults.glassBlurStyle.name,
+    val glassBlurIntensity: Float = AppThemeDefaults.glassBlurIntensity,
 )

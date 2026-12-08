@@ -284,6 +284,8 @@
     <string name="color_blue_grey">Cinza-azulado</string>
     <string name="color_sakura">Sakura</string>
     <string name="settings_glass_blur_style">Estilo de desfoque de vidro</string>
+    <string name="settings_glass_blur_intensity">Intensidade do desfoque</string>
+    <string name="settings_glass_blur_intensity_summary">Ajustar a força do desfoque da barra inferior</string>
     <string name="glass_blur_liquid">Vidro líquido</string>
     <string name="glass_blur_crystal">Cristalino</string>
     <string name="glass_blur_frosted">Fosco profundo</string>

@@ -284,6 +284,8 @@
     <string name="color_blue_grey">Серо-синий</string>
     <string name="color_sakura">Сакура</string>
     <string name="settings_glass_blur_style">Стиль размытия стекла</string>
+    <string name="settings_glass_blur_intensity">Интенсивность размытия</string>
+    <string name="settings_glass_blur_intensity_summary">Настройка силы размытия нижней панели</string>
     <string name="glass_blur_liquid">Жидкое стекло</string>
     <string name="glass_blur_crystal">Кристально чистое</string>
     <string name="glass_blur_frosted">Глубокое матовое</string>

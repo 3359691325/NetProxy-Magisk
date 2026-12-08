@@ -26,6 +26,7 @@ enum class GlassBlurStyle {
 }
 
 internal val LocalGlassBlurStyle = staticCompositionLocalOf { GlassBlurStyle.Liquid }
+internal val LocalGlassBlurIntensity = staticCompositionLocalOf { AppThemeDefaults.glassBlurIntensity }
 
 object AppThemeDefaults {
     const val miuixMonet = true
@@ -33,6 +34,7 @@ object AppThemeDefaults {
     val paletteStyle = ThemePaletteStyle.TonalSpot
     val colorSpec = ThemeColorSpec.Spec2025
     val glassBlurStyle = GlassBlurStyle.Liquid
+    const val glassBlurIntensity = 0.55f
 }
 
 @Composable

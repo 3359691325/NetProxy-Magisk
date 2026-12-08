@@ -16,5 +16,5 @@ internal class ThemeViewModel(
     fun setColorSpec(spec: String) = manager.setColorSpec(spec)
     fun setPageScale(scale: Float) = manager.setPageScale(scale)
     fun setGlassBlurStyle(style: String) = manager.setGlassBlurStyle(style)
+    fun setGlassBlurIntensity(intensity: Float) = manager.setGlassBlurIntensity(intensity)
 }
-

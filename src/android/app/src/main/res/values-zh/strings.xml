@@ -306,6 +306,8 @@
     <string name="color_blue_grey">蓝灰色</string>
     <string name="color_sakura">樱花色</string>
     <string name="settings_glass_blur_style">玻璃模糊风格</string>
+    <string name="settings_glass_blur_intensity">玻璃模糊度</string>
+    <string name="settings_glass_blur_intensity_summary">调节底部导航栏毛玻璃模糊强度</string>
     <string name="glass_blur_liquid">液态玻璃</string>
     <string name="glass_blur_crystal">晶透轻磨砂</string>
     <string name="glass_blur_frosted">厚重毛玻璃</string>

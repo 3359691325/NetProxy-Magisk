@@ -28,6 +28,7 @@ class ThemeManager(prefs: SharedPreferences) {
                 colorSpec = p.colorSpec,
                 pageScale = p.pageScale,
                 glassBlurStyle = p.glassBlurStyle,
+                glassBlurIntensity = p.glassBlurIntensity,
             )
         )
         state = _state.asStateFlow()
@@ -62,5 +63,10 @@ class ThemeManager(prefs: SharedPreferences) {
         store.setGlassBlurStyle(style)
         _state.update { it.copy(glassBlurStyle = style) }
     }
-}
 
+    fun setGlassBlurIntensity(intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        store.setGlassBlurIntensity(clamped)
+        _state.update { it.copy(glassBlurIntensity = clamped) }
+    }
+}

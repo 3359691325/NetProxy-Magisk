@@ -1,41 +1,22 @@
 package com.fanjv.netproxy.core.ui.component
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.tappableElement
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -44,21 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fanjv.netproxy.core.ui.theme.GlassBlurStyle
+import com.fanjv.netproxy.core.ui.theme.LocalGlassBlurIntensity
 import com.fanjv.netproxy.core.ui.theme.LocalGlassBlurStyle
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.Icon
@@ -73,11 +48,7 @@ import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.material.GlassColorBlendMode
 import top.yukonga.miuix.kmp.material.GlassColorLayer
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterial
-import top.yukonga.miuix.kmp.material.GlassShadows
-import top.yukonga.miuix.kmp.material.GlassShape
-import top.yukonga.miuix.kmp.material.GlassStyles
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
@@ -135,272 +106,88 @@ internal fun ManagerNavigationBar(
     backdrop: LayerBackdrop?,
     modifier: Modifier,
 ) {
-    if (items.isEmpty()) return
-    val safeSelected = selected.coerceIn(0, items.lastIndex)
     val blurStyle = LocalGlassBlurStyle.current
+    val blurIntensity = LocalGlassBlurIntensity.current.coerceIn(0f, 1f)
     val scene = if (blurStyle == GlassBlurStyle.Off) null else glassBackdrop(backdrop)
     val isDark = colorScheme.background.luminance() < 0.5f
-    val capsuleShape = remember {
-        GlassShape(CornerSize(50), CornerSize(50), CornerSize(50), CornerSize(50))
-    }
+    val baseBlurDp = (blurIntensity * 80f).coerceIn(0f, 96f)
 
-    // Use real AGSL liquid glass refraction (shading = true) so edge lens bending & specular rim light are active.
-    val glassStyle = when (blurStyle) {
-        GlassBlurStyle.Liquid -> if (isDark) GlassStyles.CommonMediumBoldDark else GlassStyles.CommonMediumBoldLight
-        GlassBlurStyle.Crystal -> GlassStyles.CommonSmallThin
-        GlassBlurStyle.Frosted -> if (isDark) GlassStyles.CommonMediumRegularDark else GlassStyles.CommonMediumRegularLowLight
-        GlassBlurStyle.Tinted -> if (isDark) GlassStyles.CommonMediumBoldDark else GlassStyles.CommonMediumBoldLight
-        GlassBlurStyle.Off -> if (isDark) GlassStyles.CommonMediumRegularDark else GlassStyles.CommonMediumRegularLowLight
-    }
-
+    // Uniform full-width GPU Gaussian blur + translucent glass tint (no opaque whiteout) with native drag-to-switch.
     val barMaterial = when (blurStyle) {
         GlassBlurStyle.Liquid -> GlassMaterial(
-            blurRadius = 22.dp,
+            blurRadius = baseBlurDp.dp,
             first = GlassColorLayer(
-                if (isDark) Color(0x3C0D1018) else Color(0x2CDCE6F5),
+                if (isDark) Color(0x3A0B0E16) else Color(0x28121C30),
                 GlassColorBlendMode.SrcOver,
             ),
             second = GlassColorLayer(
-                if (isDark) Color(0x36FFFFFF) else Color(0x52FFFFFF),
+                if (isDark) Color(0x20FFFFFF) else Color(0x24FFFFFF),
                 GlassColorBlendMode.SoftLight,
             ),
         )
         GlassBlurStyle.Crystal -> GlassMaterial(
-            blurRadius = 8.dp,
+            blurRadius = (baseBlurDp * 0.45f).dp,
             first = GlassColorLayer(
-                if (isDark) Color(0x20090C12) else Color(0x16DCE6F8),
+                if (isDark) Color(0x1E080A10) else Color(0x14121C30),
                 GlassColorBlendMode.SrcOver,
             ),
             second = GlassColorLayer(
-                if (isDark) Color(0x24FFFFFF) else Color(0x30FFFFFF),
+                if (isDark) Color(0x14FFFFFF) else Color(0x14FFFFFF),
                 GlassColorBlendMode.SoftLight,
             ),
         )
         GlassBlurStyle.Frosted -> GlassMaterial(
-            blurRadius = 56.dp,
+            blurRadius = (baseBlurDp * 1.35f).coerceAtMost(96f).dp,
             first = GlassColorLayer(
-                if (isDark) Color(0x78141720) else Color(0x88EAEFF8),
+                if (isDark) Color(0x5E141822) else Color(0x46C0CCE0),
                 GlassColorBlendMode.SrcOver,
             ),
             second = GlassColorLayer(
-                if (isDark) Color(0x408A92A6) else Color(0x74FFFFFF),
+                if (isDark) Color(0x2AFFFFFF) else Color(0x34FFFFFF),
                 GlassColorBlendMode.SoftLight,
             ),
         )
         GlassBlurStyle.Tinted -> GlassMaterial(
-            blurRadius = 28.dp,
+            blurRadius = baseBlurDp.dp,
             first = GlassColorLayer(
-                colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.24f),
+                colorScheme.primary.copy(alpha = if (isDark) 0.30f else 0.22f),
                 GlassColorBlendMode.SrcOver,
             ),
             second = GlassColorLayer(
-                if (isDark) Color(0x400A0C12) else Color(0x54FFFFFF),
-                GlassColorBlendMode.SrcOver,
+                if (isDark) Color(0x20FFFFFF) else Color(0x22FFFFFF),
+                GlassColorBlendMode.SoftLight,
             ),
         )
         GlassBlurStyle.Off -> null
     }
 
-    // Glossy inner liquid-glass sheen so the capsule visibly reads as translucent curved glass on light & dark backgrounds.
-    val glossOverlay = when (blurStyle) {
-        GlassBlurStyle.Off -> null
-        GlassBlurStyle.Tinted -> Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.22f else 0.50f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.08f else 0.06f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.10f),
-            )
-        )
-        GlassBlurStyle.Crystal -> Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.20f else 0.45f),
-                Color.Transparent,
-                Color.White.copy(alpha = if (isDark) 0.08f else 0.18f),
-            )
-        )
-        else -> Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.22f else 0.58f),
-                if (isDark) Color(0x0A000000) else Color(0x0E90A4C8),
-                if (isDark) Color(0x14FFFFFF) else Color(0x28D6E2F5),
-            )
-        )
-    }
-
-    val rimBrush = when (blurStyle) {
-        GlassBlurStyle.Tinted -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark) 0.55f else 0.90f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.35f else 0.28f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.42f),
-            )
-        )
-        GlassBlurStyle.Off -> Brush.verticalGradient(
-            listOf(
-                colorScheme.onSurface.copy(alpha = 0.14f),
-                colorScheme.onSurface.copy(alpha = 0.06f),
-            )
-        )
-        else -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark) 0.56f else 0.95f),
-                if (isDark) Color.White.copy(alpha = 0.12f) else Color(0x408EA0BC),
-                if (isDark) Color.White.copy(alpha = 0.28f) else Color(0x70A5B6D2),
-            )
-        )
-    }
-
-    val indicatorBrush = when (blurStyle) {
-        GlassBlurStyle.Tinted -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark) 0.28f else 0.52f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.36f else 0.22f),
-            )
-        )
-        GlassBlurStyle.Off -> Brush.verticalGradient(
-            listOf(
-                colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f),
-            )
-        )
-        else -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark) 0.22f else 0.65f),
-                colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.16f),
-            )
-        )
-    }
-    val indicatorBorder = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.34f else 0.85f),
-            colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.18f),
-        )
-    )
-
-    val glassStroke = if (blurStyle == GlassBlurStyle.Off) {
-        null
-    } else {
-        GlassEdgeStrokes.forTheme(isDark = isDark)
+    val indicatorAlpha = when (blurStyle) {
+        GlassBlurStyle.Tinted -> if (isDark) 0.30f else 0.20f
+        GlassBlurStyle.Crystal -> if (isDark) 0.20f else 0.14f
+        else -> if (isDark) 0.24f else 0.16f
     }
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(top = 4.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val horizontalMargin = if (maxWidth < 360.dp) 14.dp else 18.dp
-        val barHeight = 62.dp
-
-        Box(
+        GlassNavigationBar(
+            items.map { GlassNavigationItem(chromeIcon(it.icon), it.label, it.label) },
+            selected,
+            onSelect,
+            backdrop = scene,
+            alpha = 1f,
+            material = barMaterial,
+            stroke = if (blurStyle == GlassBlurStyle.Off) null else GlassNavigationBarDefaults.stroke(),
+            height = 60.dp,
+            selectedColor = colorScheme.primary,
+            unselectedColor = colorScheme.onSurface.copy(alpha = if (isDark) 0.80f else 0.74f),
+            indicatorColor = colorScheme.primary.copy(alpha = indicatorAlpha),
+            indicatorPressedColor = colorScheme.primary.copy(alpha = (indicatorAlpha + 0.14f).coerceAtMost(0.45f)),
             modifier = Modifier
-                .padding(horizontal = horizontalMargin)
-                .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .height(barHeight)
-                .glassPanel(
-                    backdrop = scene,
-                    shape = capsuleShape,
-                    style = glassStyle,
-                    alpha = 1f,
-                    material = barMaterial,
-                    stroke = glassStroke,
-                    shadow = GlassShadows.Float,
-                    shading = scene != null,
-                    fallback = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (blurStyle == GlassBlurStyle.Off) {
-                                colorScheme.surfaceContainer
-                            } else if (isDark) {
-                                Color(0xCC181B24)
-                            } else {
-                                Color(0xD8EEF3FA)
-                            }
-                        ),
-                )
-                .clip(CircleShape)
-                .then(if (glossOverlay != null) Modifier.background(glossOverlay) else Modifier)
-                .border(width = 1.dp, brush = rimBrush, shape = CircleShape)
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-        ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val slotWidth = maxWidth / items.size
-                val indicatorOffset by animateDpAsState(
-                    targetValue = slotWidth * safeSelected,
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "glassNavIndicatorOffset",
-                )
-
-                // Sliding translucent glass indicator capsule
-                Box(
-                    modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(slotWidth)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(indicatorBrush)
-                        .border(width = 0.75.dp, brush = indicatorBorder, shape = CircleShape),
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .selectableGroup(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    items.forEachIndexed { index, item ->
-                        val isSelected = index == safeSelected
-                        val tint by animateColorAsState(
-                            targetValue = if (isSelected) {
-                                colorScheme.primary
-                            } else {
-                                colorScheme.onSurface.copy(alpha = if (isDark) 0.78f else 0.72f)
-                            },
-                            animationSpec = tween(durationMillis = 180),
-                            label = "glassNavTint",
-                        )
-                        val interactionSource = remember { MutableInteractionSource() }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(CircleShape)
-                                .semantics { this.selected = isSelected }
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    role = Role.Tab,
-                                    onClick = { onSelect(index) },
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = chromeIcon(item.icon),
-                                contentDescription = item.label,
-                                tint = tint,
-                                modifier = Modifier.size(23.dp),
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = item.label,
-                                color = tint,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+                .padding(horizontal = if (maxWidth < 360.dp) 14.dp else 18.dp)
+                .widthIn(max = 420.dp),
+        )
     }
 }
 

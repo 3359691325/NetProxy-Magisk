@@ -52,6 +52,7 @@ import com.fanjv.netproxy.core.ui.component.LocalModuleAvailability
 import com.fanjv.netproxy.core.ui.component.ModulePage
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
 import com.fanjv.netproxy.core.ui.theme.GlassBlurStyle
+import com.fanjv.netproxy.core.ui.theme.LocalGlassBlurIntensity
 import com.fanjv.netproxy.core.ui.theme.LocalGlassBlurStyle
 import com.fanjv.netproxy.core.ui.theme.NetProxyTheme
 import com.fanjv.netproxy.feature.about.presentation.AboutScreen
@@ -153,7 +154,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val glassBlurStyle = GlassBlurStyle.fromName(themeState.glassBlurStyle)
-            CompositionLocalProvider(LocalDensity provides density, LocalGlassBlurStyle provides glassBlurStyle) {
+            CompositionLocalProvider(
+                LocalDensity provides density,
+                LocalGlassBlurStyle provides glassBlurStyle,
+                LocalGlassBlurIntensity provides themeState.glassBlurIntensity,
+            ) {
                 NetProxyTheme(
                     miuixMonet = themeState.miuixMonet,
                     keyColor = themeState.keyColor,

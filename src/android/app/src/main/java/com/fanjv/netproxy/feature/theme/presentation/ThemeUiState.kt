@@ -10,5 +10,6 @@ data class ThemeUiState(
     val colorStyle: String = AppThemeDefaults.paletteStyle.name,
     val colorSpec: String = AppThemeDefaults.colorSpec.name,
     val pageScale: Float = 1.0f,
-    val glassBlurStyle: String = AppThemeDefaults.glassBlurStyle.name
+    val glassBlurStyle: String = AppThemeDefaults.glassBlurStyle.name,
+    val glassBlurIntensity: Float = AppThemeDefaults.glassBlurIntensity,
 )
