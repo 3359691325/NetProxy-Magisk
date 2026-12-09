@@ -129,4 +129,132 @@ class LogsViewModelTest {
             assertEquals("", vm.state.value.kernel.error)
         } finally { scope.cancel() }
     }
+
+    @Test fun activeConnectionTransitionsToCompletedWithTimestampAndExpires() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var nowMs = 1_765_260_000_000L
+        var activePresent = true
+        try {
+            val client = ModuleApiClient(transport = TestApiTransport { _ ->
+                if (activePresent) {
+                    apiSuccess(
+                        """
+                        {
+                          "running": true,
+                          "upload_total": 100,
+                          "download_total": 200,
+                          "connections": [
+                            {
+                              "id": "conn-1",
+                              "active": true,
+                              "upload": 100,
+                              "download": 200,
+                              "start": "2026-12-09T06:00:00Z",
+                              "chains": ["HK-01", "Proxy"],
+                              "rule": "RuleSet",
+                              "metadata": {
+                                "network": "tcp",
+                                "host": "example.com",
+                                "destination_ip": "93.184.216.34",
+                                "destination_port": "443",
+                                "uid": 10200,
+                                "process_path": "com.example.app"
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent()
+                    )
+                } else {
+                    apiSuccess("""{"running":true,"upload_total":100,"download_total":200,"connections":[]}""")
+                }
+            })
+            val vm = LogsViewModel(LogRepository(client, folder.root), scope, clockMs = { nowMs })
+            vm.refreshConnections()
+            val first = vm.state.value.connections.items.single()
+            assertTrue(first.active)
+            assertEquals(0L, first.completedAtMs)
+
+            nowMs += 2_000L
+            activePresent = false
+            vm.refreshConnections()
+            val completed = vm.state.value.connections.items.single()
+            assertFalse(completed.active)
+            assertEquals(nowMs, completed.completedAtMs)
+            assertTrue(completed.completedTime.isNotEmpty())
+            assertEquals(0L, completed.uploadSpeedBps)
+            assertEquals(0L, completed.downloadSpeedBps)
+
+            nowMs += 4 * 60 * 1000L
+            vm.refreshConnections()
+            assertTrue(vm.state.value.connections.items.isEmpty())
+        } finally { scope.cancel() }
+    }
+
+    @Test fun clearConnectionsHidesExistingAndShowsSubsequentNewRequests() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var nowMs = 1_765_260_000_000L
+        var stage = 0
+        try {
+            val client = ModuleApiClient(transport = TestApiTransport { _ ->
+                val json = when (stage) {
+                    0 -> """
+                        {
+                          "running": true,
+                          "connections": [
+                            {
+                              "id": "old-active",
+                              "active": true,
+                              "chains": ["direct"],
+                              "metadata": {"network": "tcp", "destination_ip": "1.1.1.1", "destination_port": "443", "uid": 10200}
+                            },
+                            {
+                              "id": "log-1-direct",
+                              "active": false,
+                              "start": "2026-12-09T06:00:00Z",
+                              "chains": ["direct"],
+                              "metadata": {"network": "tcp", "host": "old.example.com", "destination_port": "443", "uid": 10200}
+                            }
+                          ]
+                        }
+                    """.trimIndent()
+                    else -> """
+                        {
+                          "running": true,
+                          "connections": [
+                            {
+                              "id": "old-active",
+                              "active": true,
+                              "chains": ["direct"],
+                              "metadata": {"network": "tcp", "destination_ip": "1.1.1.1", "destination_port": "443", "uid": 10200}
+                            },
+                            {
+                              "id": "new-active",
+                              "active": true,
+                              "chains": ["HK-01", "Proxy"],
+                              "metadata": {"network": "tcp", "host": "new.example.com", "destination_port": "443", "uid": 10201}
+                            }
+                          ]
+                        }
+                    """.trimIndent()
+                }
+                apiSuccess(json)
+            })
+            val vm = LogsViewModel(LogRepository(client, folder.root), scope, clockMs = { nowMs })
+            vm.refreshConnections()
+            assertEquals(2, vm.state.value.connections.items.size)
+
+            nowMs += 1_000L
+            vm.clearConnections()
+            assertTrue(vm.state.value.connections.items.isEmpty())
+
+            nowMs += 1_000L
+            stage = 1
+            vm.refreshConnections()
+            val items = vm.state.value.connections.items
+            assertEquals(1, items.size)
+            assertEquals("new-active", items.single().id)
+            assertTrue(items.single().active)
+        } finally { scope.cancel() }
+    }
 }

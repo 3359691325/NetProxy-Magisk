@@ -775,4 +775,15 @@
     <string name="connections_quick_rule_added">已添加%1$s规则：%2$s</string>
     <string name="connections_quick_rule_exists">%1$s规则已存在：%2$s</string>
     <string name="connections_quick_rule_failed">创建规则失败：%1$s</string>
+    <string name="connections_summary_counts">连接中 %1$d · 已完成 %2$d</string>
+    <string name="connections_clear">清除</string>
+    <string name="connections_cleared">已清除当前连接记录</string>
+    <string name="connections_status_all">全部状态</string>
+    <string name="connections_status_active">连接中</string>
+    <string name="connections_status_completed">已完成</string>
+    <string name="connections_completed_at_short">完成 %1$s</string>
+    <string name="connections_field_status">连接状态</string>
+    <string name="connections_field_start_time">开始时间</string>
+    <string name="connections_field_completed_time">完成时间</string>
+    <string name="connections_field_ip_location">IP 属地</string>
 </resources>

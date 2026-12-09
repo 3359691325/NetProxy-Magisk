@@ -13,6 +13,7 @@ import com.fanjv.netproxy.feature.apps.data.AppPolicyRepository
 import com.fanjv.netproxy.feature.catalog.data.NodeImportStore
 import com.fanjv.netproxy.feature.catalog.data.NodeRepository
 import com.fanjv.netproxy.feature.catalog.data.SubscriptionRepository
+import com.fanjv.netproxy.feature.logs.data.IpGeoCache
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.proxy.data.PolicyDelayStore
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
@@ -35,7 +36,7 @@ internal class AppContainer(context: Context) {
     val policyDelayStore = PolicyDelayStore(appContext.getSharedPreferences("policy_delays", Context.MODE_PRIVATE))
     val appPolicyRepository = AppPolicyRepository(configRepository)
     val inboundRepository = InboundRepository(configRepository, serviceRepository)
-    val logRepository = LogRepository(apiClient, appContext)
+    val logRepository = LogRepository(apiClient, appContext).also { IpGeoCache.init(appContext.cacheDir) }
     val moduleEnvironment = AndroidModuleEnvironment(appContext, apiClient)
     val nodeImportStore = NodeImportStore(appContext)
     val appPackageRepository = AppPackageRepository(apiClient, appContext.cacheDir).also { it.warmup() }

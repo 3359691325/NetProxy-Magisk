@@ -7,6 +7,7 @@ import com.fanjv.netproxy.feature.apps.data.AndroidApp
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.logs.data.ConnectionFormatters
+import com.fanjv.netproxy.feature.logs.data.IpGeoCache
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.logs.data.LogType
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
@@ -36,6 +37,9 @@ private data class ConnectionSample(
     val timestampMs: Long,
 )
 
+private const val COMPLETED_RETENTION_MS = 3 * 60 * 1000L
+private const val MAX_COMPLETED_ITEMS = 80
+
 /** 通过 netproxyctl 读取、清理并导出脱敏日志，以及查看实时网络连接并快捷创建规则。 */
 internal class LogsViewModel(
     private val repository: LogRepository,
@@ -51,6 +55,14 @@ internal class LogsViewModel(
 
     private var connectionSamples: Map<String, ConnectionSample> = emptyMap()
     private var lastTotalSample: ConnectionSample? = null
+    private var previousActiveItems: Map<String, NetworkConnectionItem> = emptyMap()
+    private val completedHistory: LinkedHashMap<String, NetworkConnectionItem> = LinkedHashMap()
+    private var clearedAtMs: Long = 0L
+    private val clearedActiveIds: MutableSet<String> = mutableSetOf()
+    private val clearedLogIds: MutableSet<String> = mutableSetOf()
+    private var lastSnapshotActiveIds: Set<String> = emptySet()
+    private var lastSnapshotLogIds: Set<String> = emptySet()
+
     @Volatile private var appByPackage: Map<String, AndroidApp> = emptyMap()
     @Volatile private var appByUid: Map<Int, AndroidApp> = emptyMap()
     @Volatile private var appByAppId: Map<Int, AndroidApp> = emptyMap()
@@ -86,6 +98,23 @@ internal class LogsViewModel(
         }
     }
 
+    fun clearConnections() {
+        clearedAtMs = clockMs()
+        clearedActiveIds.addAll(lastSnapshotActiveIds)
+        clearedLogIds.addAll(lastSnapshotLogIds)
+        previousActiveItems = emptyMap()
+        completedHistory.clear()
+        _state.update {
+            it.copy(
+                connections = it.connections.copy(
+                    items = emptyList(),
+                    loading = false,
+                    error = "",
+                )
+            )
+        }
+    }
+
     suspend fun refreshConnections() {
         preloadApps()
         runCatching {
@@ -96,65 +125,142 @@ internal class LogsViewModel(
             val previousSamples = connectionSamples
             val nextSamples = HashMap<String, ConnectionSample>(snapshot.connections.size)
 
-            val items = withContext(Dispatchers.Default) {
-                snapshot.connections.map { dto ->
-                    val (upBps, downBps) = if (dto.active) {
+            val rawActiveIds = HashSet<String>(snapshot.connections.size)
+            val rawLogIds = HashSet<String>()
+            for (dto in snapshot.connections) {
+                if (dto.active) rawActiveIds.add(dto.id) else rawLogIds.add(dto.id)
+            }
+            lastSnapshotActiveIds = rawActiveIds
+            lastSnapshotLogIds = rawLogIds
+
+            // Only keep suppressing previously cleared active IDs while they remain continuously open.
+            clearedActiveIds.retainAll(rawActiveIds)
+            if (clearedLogIds.size > 512) {
+                clearedLogIds.retainAll(rawLogIds)
+            }
+
+            val suppressedActive = clearedActiveIds.toSet()
+            val suppressedLogs = clearedLogIds.toSet()
+            val clearCutoffMs = clearedAtMs
+            val prevActiveSnapshot = previousActiveItems
+            val existingCompleted = completedHistory.toMap()
+
+            val computed = withContext(Dispatchers.Default) {
+                val activeList = ArrayList<NetworkConnectionItem>(snapshot.connections.size)
+                val activeById = LinkedHashMap<String, NetworkConnectionItem>(snapshot.connections.size)
+                val logItems = ArrayList<NetworkConnectionItem>()
+
+                for (dto in snapshot.connections) {
+                    if (dto.active) {
+                        if (dto.id in suppressedActive) continue
                         val prev = previousSamples[dto.id]
                         nextSamples[dto.id] = ConnectionSample(dto.upload, dto.download, nowMs)
-                        computeSpeedBps(prev, dto.upload, dto.download, nowMs)
+                        val (upBps, downBps) = computeSpeedBps(prev, dto.upload, dto.download, nowMs)
+                        val item = mapConnectionItem(
+                            dto = dto,
+                            upBps = upBps,
+                            downBps = downBps,
+                            active = true,
+                            completedAtMs = 0L,
+                            completedTime = "",
+                            fallbackStartTime = prevActiveSnapshot[dto.id]?.startTime?.takeIf(String::isNotEmpty)
+                                ?: ConnectionFormatters.formatClockTime(nowMs),
+                        )
+                        activeList.add(item)
+                        activeById[item.id] = item
                     } else {
-                        0L to 0L
+                        if (dto.id in suppressedLogs) continue
+                        val tsMs = ConnectionFormatters.parseTimestampMs(dto.start)
+                        if (clearCutoffMs > 0L) {
+                            val clearSecondMs = (clearCutoffMs / 1000L) * 1000L
+                            if (tsMs == 0L || tsMs < clearSecondMs) continue
+                        }
+                        if (tsMs > 0L && nowMs > tsMs && (nowMs - tsMs) > COMPLETED_RETENTION_MS) {
+                            continue
+                        }
+                        val completedTime = if (tsMs > 0L) {
+                            ConnectionFormatters.formatClockTime(tsMs)
+                        } else {
+                            ConnectionFormatters.formatShortTime(dto.start)
+                        }
+                        logItems.add(
+                            mapConnectionItem(
+                                dto = dto,
+                                upBps = 0L,
+                                downBps = 0L,
+                                active = false,
+                                completedAtMs = tsMs,
+                                completedTime = completedTime,
+                                fallbackStartTime = "",
+                            )
+                        )
                     }
+                }
 
-                    val meta = dto.metadata
-                    val resolvedApp = resolveAppInfo(meta.processPath, meta.process, meta.uid)
-                    val route = ConnectionFormatters.classifyRoute(dto.chains, dto.rule)
-                    val host = meta.host.trim().ifEmpty { meta.sniffHost.trim() }
-                    val destIp = meta.destinationIp.trim()
-                    val destPort = meta.destinationPort.trim()
-                    val targetHost = host.ifEmpty { destIp }
-                    val targetDisplay = when {
-                        targetHost.isEmpty() -> "-"
-                        destPort.isEmpty() -> targetHost
-                        targetHost.contains(':') && !targetHost.startsWith("[") -> "[$targetHost]:$destPort"
-                        else -> "$targetHost:$destPort"
+                // Transition previously active connections that have now closed into completed history.
+                val nextCompleted = LinkedHashMap<String, NetworkConnectionItem>()
+                for ((id, item) in existingCompleted) {
+                    if (id in activeById || id in suppressedActive) continue
+                    if (clearCutoffMs > 0L && item.completedAtMs in 1..clearCutoffMs) continue
+                    if (item.completedAtMs > 0L && nowMs > item.completedAtMs && (nowMs - item.completedAtMs) > COMPLETED_RETENTION_MS) {
+                        continue
                     }
-                    val ruleDisplay = when {
-                        dto.rule.isBlank() -> ""
-                        dto.rulePayload.isBlank() -> dto.rule
-                        else -> "${dto.rule} (${dto.rulePayload})"
+                    nextCompleted[id] = item
+                }
+                val finishedTime = ConnectionFormatters.formatClockTime(nowMs)
+                for ((id, prevItem) in prevActiveSnapshot) {
+                    if (id !in activeById && id !in suppressedActive) {
+                        nextCompleted[id] = prevItem.copy(
+                            active = false,
+                            uploadSpeedBps = 0L,
+                            downloadSpeedBps = 0L,
+                            completedAtMs = nowMs,
+                            completedTime = finishedTime,
+                        )
                     }
-                    NetworkConnectionItem(
-                        id = dto.id,
-                        appLabel = resolvedApp.first,
-                        packageName = resolvedApp.second,
-                        iconKey = resolvedApp.third,
-                        uid = meta.uid,
-                        host = host,
-                        destinationIp = destIp,
-                        destinationPort = destPort,
-                        targetDisplay = targetDisplay,
-                        network = meta.network.uppercase().ifEmpty { "TCP" },
-                        inboundType = meta.type,
-                        routeKind = route.kind,
-                        isDefaultRule = route.isDefaultRule,
-                        nodeName = route.nodeName,
-                        chainDisplay = route.chainDisplay,
-                        ruleDisplay = ruleDisplay,
-                        uploadBytes = dto.upload,
-                        downloadBytes = dto.download,
-                        uploadSpeedBps = upBps,
-                        downloadSpeedBps = downBps,
-                        startTime = dto.start,
-                        active = dto.active,
-                    )
-                }.sortedWith(
-                    compareByDescending<NetworkConnectionItem> { it.active }
-                        .thenByDescending { it.uploadSpeedBps + it.downloadSpeedBps }
+                }
+
+                // Deduplicate log-tail records against live active items and tracked completed items.
+                val occupiedTargets = HashSet<String>(activeList.size + nextCompleted.size)
+                for (item in activeList) {
+                    occupiedTargets.add(targetDedupeKey(item))
+                }
+                for (item in nextCompleted.values) {
+                    occupiedTargets.add(targetDedupeKey(item))
+                }
+                val mergedCompleted = ArrayList<NetworkConnectionItem>(nextCompleted.size + logItems.size)
+                mergedCompleted.addAll(nextCompleted.values)
+                for (logItem in logItems) {
+                    if (occupiedTargets.add(targetDedupeKey(logItem))) {
+                        mergedCompleted.add(logItem)
+                    }
+                }
+
+                val sortedActive = activeList.sortedWith(
+                    compareByDescending<NetworkConnectionItem> { it.uploadSpeedBps + it.downloadSpeedBps }
                         .thenByDescending { it.uploadBytes + it.downloadBytes }
                         .thenByDescending { it.startTime }
                 )
+                val sortedCompleted = mergedCompleted
+                    .sortedWith(
+                        compareByDescending<NetworkConnectionItem> { it.completedAtMs }
+                            .thenByDescending { it.startTime }
+                    )
+                    .take(MAX_COMPLETED_ITEMS)
+
+                val retainedCompleted = LinkedHashMap<String, NetworkConnectionItem>(nextCompleted.size)
+                nextCompleted.values
+                    .sortedByDescending { it.completedAtMs }
+                    .take(MAX_COMPLETED_ITEMS)
+                    .forEach { retainedCompleted[it.id] = it }
+
+                Triple(sortedActive + sortedCompleted, activeById, retainedCompleted)
             }
+
+            val items = computed.first
+            previousActiveItems = computed.second
+            completedHistory.clear()
+            completedHistory.putAll(computed.third)
 
             val (totalUpBps, totalDownBps) = computeSpeedBps(
                 lastTotalSample,
@@ -173,6 +279,12 @@ internal class LogsViewModel(
             if (iconKeys.isNotEmpty() && appPackageRepository != null) {
                 viewModelScope.launch {
                     AppIconCache.loadMissing(iconKeys, appPackageRepository)
+                }
+            }
+            val destIps = items.mapNotNull { it.destinationIp.takeIf(String::isNotEmpty) }
+            if (destIps.isNotEmpty()) {
+                viewModelScope.launch {
+                    IpGeoCache.loadMissing(destIps)
                 }
             }
 
@@ -201,6 +313,65 @@ internal class LogsViewModel(
                 )
             }
         }
+    }
+
+    private fun targetDedupeKey(item: NetworkConnectionItem): String =
+        "${item.routeKind}|${item.host.lowercase()}|${item.destinationIp}:${item.destinationPort}"
+
+    private fun mapConnectionItem(
+        dto: com.fanjv.netproxy.feature.logs.data.ConnectionItemDto,
+        upBps: Long,
+        downBps: Long,
+        active: Boolean,
+        completedAtMs: Long,
+        completedTime: String,
+        fallbackStartTime: String,
+    ): NetworkConnectionItem {
+        val meta = dto.metadata
+        val resolvedApp = resolveAppInfo(meta.processPath, meta.process, meta.uid)
+        val route = ConnectionFormatters.classifyRoute(dto.chains, dto.rule)
+        val host = meta.host.trim().ifEmpty { meta.sniffHost.trim() }
+        val destIp = meta.destinationIp.trim()
+        val destPort = meta.destinationPort.trim()
+        val targetHost = host.ifEmpty { destIp }
+        val targetDisplay = when {
+            targetHost.isEmpty() -> "-"
+            destPort.isEmpty() -> targetHost
+            targetHost.contains(':') && !targetHost.startsWith("[") -> "[$targetHost]:$destPort"
+            else -> "$targetHost:$destPort"
+        }
+        val ruleDisplay = when {
+            dto.rule.isBlank() -> ""
+            dto.rulePayload.isBlank() -> dto.rule
+            else -> "${dto.rule} (${dto.rulePayload})"
+        }
+        val effectiveStart = dto.start.ifBlank { fallbackStartTime }
+        return NetworkConnectionItem(
+            id = dto.id,
+            appLabel = resolvedApp.first,
+            packageName = resolvedApp.second,
+            iconKey = resolvedApp.third,
+            uid = meta.uid,
+            host = host,
+            destinationIp = destIp,
+            destinationPort = destPort,
+            targetDisplay = targetDisplay,
+            network = meta.network.uppercase().ifEmpty { "TCP" },
+            inboundType = meta.type,
+            routeKind = route.kind,
+            isDefaultRule = route.isDefaultRule,
+            nodeName = route.nodeName,
+            chainDisplay = route.chainDisplay,
+            ruleDisplay = ruleDisplay,
+            uploadBytes = dto.upload,
+            downloadBytes = dto.download,
+            uploadSpeedBps = upBps,
+            downloadSpeedBps = downBps,
+            startTime = effectiveStart,
+            active = active,
+            completedAtMs = completedAtMs,
+            completedTime = completedTime,
+        )
     }
 
     fun createQuickRule(

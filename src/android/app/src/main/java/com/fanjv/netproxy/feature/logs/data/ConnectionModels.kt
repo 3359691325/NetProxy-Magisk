@@ -4,6 +4,11 @@ import androidx.compose.runtime.Immutable
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Serializable
@@ -74,6 +79,8 @@ internal data class NetworkConnectionItem(
     val downloadSpeedBps: Long,
     val startTime: String,
     val active: Boolean = true,
+    val completedAtMs: Long = 0L,
+    val completedTime: String = "",
 )
 
 @Immutable
@@ -92,6 +99,8 @@ internal data class ConnectionRouteClassification(
 internal object ConnectionFormatters {
     private val ipv4Regex = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
     private val packageNameRegex = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")
+    private val localDateTimeSpaceFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+    private val clockTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
     private val twoPartTlds = setOf(
         "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
         "co.uk", "org.uk", "ac.uk", "co.jp", "ne.jp", "or.jp",
@@ -119,6 +128,34 @@ internal object ConnectionFormatters {
             nodeName = nodeName,
             chainDisplay = chainDisplay,
         )
+    }
+
+    fun parseTimestampMs(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return 0L
+        runCatching { return OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+        runCatching { return Instant.parse(trimmed).toEpochMilli() }
+        runCatching {
+            val normalized = trimmed.replace('T', ' ').take(19)
+            return LocalDateTime.parse(normalized, localDateTimeSpaceFormatter)
+                .atZone(zoneId)
+                .toInstant()
+                .toEpochMilli()
+        }
+        return 0L
+    }
+
+    fun formatClockTime(epochMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+        if (epochMs <= 0L) return ""
+        return clockTimeFormatter.format(Instant.ofEpochMilli(epochMs).atZone(zoneId))
+    }
+
+    fun formatShortTime(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val parsed = parseTimestampMs(trimmed, zoneId)
+        if (parsed > 0L) return formatClockTime(parsed, zoneId)
+        return trimmed.substringAfter('T', trimmed.substringAfter(' ', "")).take(8)
     }
 
     fun isIpAddress(value: String): Boolean {

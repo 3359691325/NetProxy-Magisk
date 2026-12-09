@@ -132,11 +132,13 @@ internal fun LogsScreen(
     val ruleAddedFormat = stringResource(R.string.connections_quick_rule_added)
     val ruleExistsFormat = stringResource(R.string.connections_quick_rule_exists)
     val ruleFailedFormat = stringResource(R.string.connections_quick_rule_failed)
+    val connectionsClearedMessage = stringResource(R.string.connections_cleared)
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var isCardView by remember { mutableStateOf(true) }
     var clearTarget by remember { mutableStateOf<LogType?>(null) }
     var connectionFilter by remember { mutableStateOf(ConnectionFilter.ALL) }
+    var connectionStatusFilter by remember { mutableStateOf(ConnectionStatusFilter.ALL) }
     var detailConnectionId by remember { mutableStateOf<String?>(null) }
     var detailConnectionFallback by remember { mutableStateOf<NetworkConnectionItem?>(null) }
     var quickRuleTarget by remember { mutableStateOf<NetworkConnectionItem?>(null) }
@@ -163,12 +165,20 @@ internal fun LogsScreen(
     val content = logsState[currentType]
     val logs = content.entries
     val connections = logsState.connections
-    val filteredConnections = remember(connections.items, connectionFilter) {
-        when (connectionFilter) {
-            ConnectionFilter.ALL -> connections.items
-            ConnectionFilter.NODE -> connections.items.filter { it.routeKind == ConnectionRouteKind.NODE }
-            ConnectionFilter.DIRECT -> connections.items.filter { it.routeKind == ConnectionRouteKind.DIRECT }
-            ConnectionFilter.BLOCK -> connections.items.filter { it.routeKind == ConnectionRouteKind.BLOCK }
+    val filteredConnections = remember(connections.items, connectionFilter, connectionStatusFilter) {
+        connections.items.filter { item ->
+            val routeMatches = when (connectionFilter) {
+                ConnectionFilter.ALL -> true
+                ConnectionFilter.NODE -> item.routeKind == ConnectionRouteKind.NODE
+                ConnectionFilter.DIRECT -> item.routeKind == ConnectionRouteKind.DIRECT
+                ConnectionFilter.BLOCK -> item.routeKind == ConnectionRouteKind.BLOCK
+            }
+            val statusMatches = when (connectionStatusFilter) {
+                ConnectionStatusFilter.ALL -> true
+                ConnectionStatusFilter.ACTIVE -> item.active
+                ConnectionStatusFilter.COMPLETED -> !item.active
+            }
+            routeMatches && statusMatches
         }
     }
     LaunchedEffect(selectedTabIndex, content.error) {
@@ -298,9 +308,16 @@ internal fun LogsScreen(
             DropdownEntry(
                 items = listOf(
                     DropdownItem(
-                        text = stringResource(R.string.clear_logs_now),
-                        enabled = canChangeView,
-                        onClick = { clearTarget = currentType },
+                        text = stringResource(if (isConnectionsTab) R.string.connections_clear else R.string.clear_logs_now),
+                        enabled = if (isConnectionsTab) connections.items.isNotEmpty() else canChangeView,
+                        onClick = {
+                            if (isConnectionsTab) {
+                                viewModel.clearConnections()
+                                showMessage(connectionsClearedMessage)
+                            } else {
+                                clearTarget = currentType
+                            }
+                        },
                     ),
                 ),
             ),
@@ -387,7 +404,13 @@ internal fun LogsScreen(
                             ConnectionsSummaryCard(
                                 content = connections,
                                 filter = connectionFilter,
+                                statusFilter = connectionStatusFilter,
                                 onSelectFilter = { connectionFilter = it },
+                                onSelectStatusFilter = { connectionStatusFilter = it },
+                                onClearConnections = {
+                                    viewModel.clearConnections()
+                                    showMessage(connectionsClearedMessage)
+                                },
                             )
                         }
                         if (filteredConnections.isEmpty()) {

@@ -745,4 +745,15 @@
     <string name="connections_quick_rule_added">Rule added (%1$s): %2$s</string>
     <string name="connections_quick_rule_exists">Rule already exists (%1$s): %2$s</string>
     <string name="connections_quick_rule_failed">Failed to add rule: %1$s</string>
+    <string name="connections_summary_counts">%1$d active · %2$d completed</string>
+    <string name="connections_clear">Clear</string>
+    <string name="connections_cleared">Connection list cleared</string>
+    <string name="connections_status_all">All status</string>
+    <string name="connections_status_active">Active</string>
+    <string name="connections_status_completed">Completed</string>
+    <string name="connections_completed_at_short">Done %1$s</string>
+    <string name="connections_field_status">Status</string>
+    <string name="connections_field_start_time">Started at</string>
+    <string name="connections_field_completed_time">Completed at</string>
+    <string name="connections_field_ip_location">IP Location</string>
 </resources>

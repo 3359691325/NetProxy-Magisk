@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,18 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.unit.Dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Public
-import com.fanjv.netproxy.feature.apps.data.AppIconCache
-import top.yukonga.miuix.kmp.basic.Icon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fanjv.netproxy.R
@@ -51,11 +49,14 @@ import com.fanjv.netproxy.core.ui.component.AppDialog
 import com.fanjv.netproxy.core.ui.component.AppDialogButton
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
+import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.logs.data.ConnectionFormatters
+import com.fanjv.netproxy.feature.logs.data.IpGeoCache
 import com.fanjv.netproxy.feature.logs.data.ConnectionRouteKind
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
 import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
 import com.fanjv.netproxy.feature.routing.model.RuleField
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -66,11 +67,20 @@ internal enum class ConnectionFilter {
     BLOCK,
 }
 
+internal enum class ConnectionStatusFilter {
+    ALL,
+    ACTIVE,
+    COMPLETED,
+}
+
 @Composable
 internal fun ConnectionsSummaryCard(
     content: ConnectionsContent,
     filter: ConnectionFilter,
+    statusFilter: ConnectionStatusFilter,
     onSelectFilter: (ConnectionFilter) -> Unit,
+    onSelectStatusFilter: (ConnectionStatusFilter) -> Unit,
+    onClearConnections: () -> Unit,
 ) {
     AppContentCard(
         modifier = Modifier
@@ -79,18 +89,24 @@ internal fun ConnectionsSummaryCard(
         insideMargin = PaddingValues(14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val activeTotal = remember(content.items) { content.items.count { it.active } }
+            val completedTotal = content.items.size - activeTotal
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val activeCount = remember(content.items) { content.items.count { it.active } }
                 Text(
-                    text = stringResource(R.string.connections_count, activeCount),
-                    fontSize = 15.sp,
+                    text = stringResource(R.string.connections_summary_counts, activeTotal, completedTotal),
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -112,17 +128,38 @@ internal fun ConnectionsSummaryCard(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.connections_hint),
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.connections_hint),
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                ClearConnectionsButton(
+                    enabled = content.items.isNotEmpty(),
+                    onClick = onClearConnections,
+                )
+            }
 
-            val counts = remember(content.items) {
+            val routeScopedItems = remember(content.items, statusFilter) {
+                when (statusFilter) {
+                    ConnectionStatusFilter.ALL -> content.items
+                    ConnectionStatusFilter.ACTIVE -> content.items.filter { it.active }
+                    ConnectionStatusFilter.COMPLETED -> content.items.filter { !it.active }
+                }
+            }
+            val routeCounts = remember(routeScopedItems) {
                 var node = 0
                 var direct = 0
                 var block = 0
-                for (item in content.items) {
+                for (item in routeScopedItems) {
                     when (item.routeKind) {
                         ConnectionRouteKind.NODE -> node++
                         ConnectionRouteKind.DIRECT -> direct++
@@ -132,7 +169,20 @@ internal fun ConnectionsSummaryCard(
                 }
                 Triple(node, direct, block)
             }
+
+            val statusScopedItems = remember(content.items, filter) {
+                when (filter) {
+                    ConnectionFilter.ALL -> content.items
+                    ConnectionFilter.NODE -> content.items.filter { it.routeKind == ConnectionRouteKind.NODE }
+                    ConnectionFilter.DIRECT -> content.items.filter { it.routeKind == ConnectionRouteKind.DIRECT }
+                    ConnectionFilter.BLOCK -> content.items.filter { it.routeKind == ConnectionRouteKind.BLOCK }
+                }
+            }
+            val statusActiveCount = remember(statusScopedItems) { statusScopedItems.count { it.active } }
+            val statusCompletedCount = statusScopedItems.size - statusActiveCount
+
             fun chipLabel(base: String, count: Int): String = if (count > 0) "$base ($count)" else base
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -140,27 +190,90 @@ internal fun ConnectionsSummaryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ConnectionFilterChip(
-                    label = chipLabel(stringResource(R.string.connections_filter_all), content.items.size),
+                    label = chipLabel(stringResource(R.string.connections_filter_all), routeScopedItems.size),
                     selected = filter == ConnectionFilter.ALL,
                     onClick = { onSelectFilter(ConnectionFilter.ALL) },
                 )
                 ConnectionFilterChip(
-                    label = chipLabel(stringResource(R.string.connections_filter_node), counts.first),
+                    label = chipLabel(stringResource(R.string.connections_filter_node), routeCounts.first),
                     selected = filter == ConnectionFilter.NODE,
                     onClick = { onSelectFilter(ConnectionFilter.NODE) },
                 )
                 ConnectionFilterChip(
-                    label = chipLabel(stringResource(R.string.connections_filter_direct), counts.second),
+                    label = chipLabel(stringResource(R.string.connections_filter_direct), routeCounts.second),
                     selected = filter == ConnectionFilter.DIRECT,
                     onClick = { onSelectFilter(ConnectionFilter.DIRECT) },
                 )
                 ConnectionFilterChip(
-                    label = chipLabel(stringResource(R.string.connections_filter_block), counts.third),
+                    label = chipLabel(stringResource(R.string.connections_filter_block), routeCounts.third),
                     selected = filter == ConnectionFilter.BLOCK,
                     onClick = { onSelectFilter(ConnectionFilter.BLOCK) },
                 )
             }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConnectionFilterChip(
+                    label = chipLabel(stringResource(R.string.connections_status_all), statusScopedItems.size),
+                    selected = statusFilter == ConnectionStatusFilter.ALL,
+                    onClick = { onSelectStatusFilter(ConnectionStatusFilter.ALL) },
+                )
+                ConnectionFilterChip(
+                    label = chipLabel(stringResource(R.string.connections_status_active), statusActiveCount),
+                    selected = statusFilter == ConnectionStatusFilter.ACTIVE,
+                    onClick = { onSelectStatusFilter(ConnectionStatusFilter.ACTIVE) },
+                )
+                ConnectionFilterChip(
+                    label = chipLabel(stringResource(R.string.connections_status_completed), statusCompletedCount),
+                    selected = statusFilter == ConnectionStatusFilter.COMPLETED,
+                    onClick = { onSelectStatusFilter(ConnectionStatusFilter.COMPLETED) },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ClearConnectionsButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val bgColor = if (enabled) {
+        MiuixTheme.colorScheme.surfaceContainer
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)
+    }
+    val contentColor = if (enabled) {
+        MiuixTheme.colorScheme.onSurface
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f)
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.DeleteOutline,
+            contentDescription = stringResource(R.string.connections_clear),
+            tint = contentColor,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(R.string.connections_clear),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+        )
     }
 }
 
@@ -260,12 +373,12 @@ internal fun NetworkConnectionCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!item.active) {
-                        ConnectionBadge(
-                            text = stringResource(R.string.connections_badge_recent),
-                            tone = ConnectionBadgeTone.WARNING,
-                        )
-                    }
+                    ConnectionBadge(
+                        text = stringResource(
+                            if (item.active) R.string.connections_status_active else R.string.connections_status_completed
+                        ),
+                        tone = if (item.active) ConnectionBadgeTone.SUCCESS else ConnectionBadgeTone.NEUTRAL,
+                    )
                     ConnectionBadge(
                         text = item.network,
                         tone = ConnectionBadgeTone.NEUTRAL,
@@ -273,14 +386,31 @@ internal fun NetworkConnectionCard(
                 }
             }
 
-            Text(
-                text = item.targetDisplay,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val geoRevision = IpGeoCache.revision
+            val ipLocation = remember(item.destinationIp, geoRevision) {
+                if (item.destinationIp.isNotEmpty()) IpGeoCache.cachedLocation(item.destinationIp) else ""
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.targetDisplay,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (ipLocation.isNotEmpty()) {
+                    ConnectionBadge(
+                        text = ipLocation,
+                        tone = ConnectionBadgeTone.NEUTRAL,
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -315,16 +445,27 @@ internal fun NetworkConnectionCard(
 
                 val liveTotalSpeed = item.uploadSpeedBps + item.downloadSpeedBps
                 val totalBytes = item.uploadBytes + item.downloadBytes
+                val completedTimeDisplay = item.completedTime.ifEmpty {
+                    ConnectionFormatters.formatShortTime(item.startTime)
+                }
                 val trafficText = when {
-                    liveTotalSpeed > 0L -> "↓${ConnectionFormatters.formatSpeed(item.downloadSpeedBps)}"
-                    !item.active && totalBytes == 0L -> item.startTime.substringAfter('T', item.startTime.substringAfter(' ', "")).take(8).ifEmpty { "-" }
-                    else -> ConnectionFormatters.formatBytes(totalBytes)
+                    !item.active && completedTimeDisplay.isNotEmpty() ->
+                        stringResource(R.string.connections_completed_at_short, completedTimeDisplay)
+                    !item.active && totalBytes > 0L -> ConnectionFormatters.formatBytes(totalBytes)
+                    !item.active -> "-"
+                    liveTotalSpeed > 0L -> if (item.downloadSpeedBps >= item.uploadSpeedBps) {
+                        "↓${ConnectionFormatters.formatSpeed(item.downloadSpeedBps)}"
+                    } else {
+                        "↑${ConnectionFormatters.formatSpeed(item.uploadSpeedBps)}"
+                    }
+                    totalBytes > 0L -> ConnectionFormatters.formatBytes(totalBytes)
+                    else -> ConnectionFormatters.formatShortTime(item.startTime).ifEmpty { "0 B" }
                 }
                 Text(
                     text = trafficText,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = if (liveTotalSpeed > 0L) {
+                    color = if (item.active && liveTotalSpeed > 0L) {
                         connectionSpeedDownColor()
                     } else {
                         MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -349,6 +490,7 @@ internal fun ConnectionDetailDialog(
         onDismissRequest = onDismiss,
     ) {
         if (item == null) return@AppDialog
+        val completed = isClosed || !item.active
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -378,11 +520,11 @@ internal fun ConnectionDetailDialog(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            if (isClosed) {
                 ConnectionBadge(
-                    text = stringResource(R.string.connections_detail_closed),
-                    tone = ConnectionBadgeTone.WARNING,
+                    text = stringResource(
+                        if (completed) R.string.connections_status_completed else R.string.connections_status_active
+                    ),
+                    tone = if (completed) ConnectionBadgeTone.NEUTRAL else ConnectionBadgeTone.SUCCESS,
                 )
             }
 
@@ -392,14 +534,14 @@ internal fun ConnectionDetailDialog(
             ) {
                 SpeedStatTile(
                     label = stringResource(R.string.connections_upload_speed),
-                    speed = "↑ ${ConnectionFormatters.formatSpeed(if (isClosed) 0L else item.uploadSpeedBps)}",
+                    speed = "↑ ${ConnectionFormatters.formatSpeed(if (completed) 0L else item.uploadSpeedBps)}",
                     total = stringResource(R.string.connections_total_upload, ConnectionFormatters.formatBytes(item.uploadBytes)),
                     accentColor = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 SpeedStatTile(
                     label = stringResource(R.string.connections_download_speed),
-                    speed = "↓ ${ConnectionFormatters.formatSpeed(if (isClosed) 0L else item.downloadSpeedBps)}",
+                    speed = "↓ ${ConnectionFormatters.formatSpeed(if (completed) 0L else item.downloadSpeedBps)}",
                     total = stringResource(R.string.connections_total_download, ConnectionFormatters.formatBytes(item.downloadBytes)),
                     accentColor = connectionSpeedDownColor(),
                     modifier = Modifier.weight(1f),
@@ -423,11 +565,48 @@ internal fun ConnectionDetailDialog(
                         append(" · UID ").append(item.uid)
                     }
                 }
+                DetailRow(
+                    label = stringResource(R.string.connections_field_status),
+                    value = stringResource(
+                        if (completed) R.string.connections_status_completed else R.string.connections_status_active
+                    ),
+                )
+                val startDisplay = ConnectionFormatters.formatShortTime(item.startTime)
+                if (startDisplay.isNotEmpty()) {
+                    DetailRow(
+                        label = stringResource(R.string.connections_field_start_time),
+                        value = startDisplay,
+                    )
+                }
+                if (completed) {
+                    val completedDisplay = item.completedTime.ifEmpty { startDisplay }
+                    if (completedDisplay.isNotEmpty()) {
+                        DetailRow(
+                            label = stringResource(R.string.connections_field_completed_time),
+                            value = completedDisplay,
+                        )
+                    }
+                }
                 DetailRow(label = stringResource(R.string.connections_field_app), value = appValue)
+                val detailGeoRevision = IpGeoCache.revision
+                val detailIpLocation = remember(item.destinationIp, detailGeoRevision) {
+                    if (item.destinationIp.isNotEmpty()) IpGeoCache.cachedLocation(item.destinationIp) else ""
+                }
                 DetailRow(
                     label = stringResource(R.string.connections_field_target),
                     value = "${item.targetDisplay} (${item.network})",
                 )
+                if (item.destinationIp.isNotEmpty() && detailIpLocation.isNotEmpty()) {
+                    val ipGeoValue = if (item.host.isNotEmpty() && item.host != item.destinationIp) {
+                        "${item.destinationIp} · $detailIpLocation"
+                    } else {
+                        detailIpLocation
+                    }
+                    DetailRow(
+                        label = stringResource(R.string.connections_field_ip_location),
+                        value = ipGeoValue,
+                    )
+                }
                 val (routeLabel, _) = routeBadgeInfo(item)
                 DetailRow(label = stringResource(R.string.connections_field_outbound), value = routeLabel)
                 if (item.chainDisplay.isNotEmpty()) {
@@ -584,8 +763,17 @@ internal fun QuickRuleDialog(
                             .clickable(enabled = !saving) { selectedOptionIndex = index }
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
+                        val quickGeoRevision = IpGeoCache.revision
+                        val quickIpLocation = remember(item.destinationIp, quickGeoRevision) {
+                            if (item.destinationIp.isNotEmpty()) IpGeoCache.cachedLocation(item.destinationIp) else ""
+                        }
+                        val fieldTitle = if (option.field == RuleField.IpCidr && quickIpLocation.isNotEmpty()) {
+                            "${ruleFieldLabel(option.field)} · $quickIpLocation"
+                        } else {
+                            ruleFieldLabel(option.field)
+                        }
                         Text(
-                            text = ruleFieldLabel(option.field),
+                            text = fieldTitle,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (selected) {
