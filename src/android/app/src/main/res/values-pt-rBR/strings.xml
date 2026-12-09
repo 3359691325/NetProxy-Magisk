@@ -838,4 +838,6 @@
     <string name="visual_rule_ip_cidr">IP / CIDR</string>
     <string name="visual_rule_package_name">Package Names</string>
     <string name="visual_rule_process_name">Process Names</string>
+    <string name="policy_nodes_and_policies">%1$d nós · %2$d políticas</string>
+    <string name="policy_item_count">%1$d políticas</string>
 </resources>

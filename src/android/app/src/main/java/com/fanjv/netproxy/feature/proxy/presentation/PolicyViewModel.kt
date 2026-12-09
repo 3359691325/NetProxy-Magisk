@@ -56,9 +56,7 @@ internal data class PolicyState(
 
     val snapshot: PolicySnapshot? by lazy {
         configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
-            if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
-                delays.groups[tag]?.get(member.tag) ?: 0
-            } else 0
+            delays.groups[tag]?.get(member.tag) ?: 0
         }
     }
 }
@@ -169,7 +167,9 @@ internal class PolicyViewModel(
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
         if (snapshot.live && snapshot.coreIdentity > 0) {
-            if (delays.coreIdentity != snapshot.coreIdentity) delays = PolicyDelays(snapshot.coreIdentity)
+            if (delays.coreIdentity != snapshot.coreIdentity) {
+                delays = delays.copy(coreIdentity = snapshot.coreIdentity)
+            }
             if (newTest != null) {
                 tests[newTest.first] = newTest.second
                 delays = delays.copy(groups = delays.groups - newTest.first)
@@ -234,8 +234,33 @@ internal class PolicyViewModel(
                 postNotice(error.toUiText(), isError = true)
                 "failed"
             }
-            mutable.update {
-                if (it.nodeLatencyIdentity == identity) it.copy(nodeLatency = it.nodeLatency + (member.tag to value)) else it
+            val measuredDelay = value.toIntOrNull()?.takeIf { it > 0 }
+            mutable.update { current ->
+                var nextDelays = current.delays
+                if (measuredDelay != null) {
+                    val groupsToUpdate = current.snapshot?.groups.orEmpty()
+                        .filter { group -> group.items.any { it.tag == member.tag } }
+                        .map { it.tag }
+                    if (groupsToUpdate.isNotEmpty()) {
+                        val updatedGroups = nextDelays.groups.toMutableMap()
+                        for (groupTag in groupsToUpdate) {
+                            updatedGroups[groupTag] = updatedGroups[groupTag].orEmpty() + (member.tag to measuredDelay)
+                        }
+                        nextDelays = nextDelays.copy(
+                            coreIdentity = identity.takeIf { it > 0 } ?: nextDelays.coreIdentity,
+                            groups = updatedGroups,
+                        )
+                        if (nextDelays != current.delays) delayStore?.save(nextDelays)
+                    }
+                }
+                if (current.nodeLatencyIdentity == identity) {
+                    current.copy(
+                        nodeLatency = current.nodeLatency + (member.tag to value),
+                        delays = nextDelays,
+                    )
+                } else {
+                    current.copy(delays = nextDelays)
+                }
             }
         }
     }

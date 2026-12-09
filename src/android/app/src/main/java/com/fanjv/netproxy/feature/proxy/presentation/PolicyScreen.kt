@@ -192,11 +192,6 @@ internal fun PolicyScreen(
     ManagerMenu(
         entries = listOf(DropdownEntry(items = listOf(
                                 DropdownItem(
-                                    text = stringResource(R.string.node_test_current_group),
-                                    enabled = canTest && current?.items?.any { it.runtimeAvailable } == true,
-                                    onClick = { current?.let { viewModel.delay(it.tag) } },
-                                ),
-                                DropdownItem(
                                     text = stringResource(R.string.node_display_settings),
                                     onClick = { showDisplay = true },
                                 ),
@@ -352,7 +347,7 @@ internal fun PolicyScreen(
                                     protocol = member.type.uppercase(),
                                     latency = state.nodeLatency[member.tag].takeIf {
                                         state.live && state.nodeLatencyIdentity == state.snapshot?.coreIdentity
-                                    } ?: member.delay.takeIf { state.live && it > 0 }?.toString(),
+                                    } ?: member.delay.takeIf { it > 0 }?.toString(),
                                     selected = state.selectedMember(group) == member.tag,
                                     enabled = state.canSelect(group, member),
                                     itemSize = cardSize,
@@ -540,12 +535,13 @@ private fun PolicyGroupSummaryBanner(
                         )
                     }
                 }
+                val countLabel = policyGroupMemberCountLabel(group)
                 val subtitle = buildString {
                     if (selectedName.isNotBlank()) {
                         append(stringResource(R.string.policy_current_selected, selectedName))
                         append(" · ")
                     }
-                    append(stringResource(R.string.node_count, group.items.size))
+                    append(countLabel)
                 }
                 Text(
                     text = subtitle,
@@ -620,12 +616,13 @@ private fun PolicyGroupHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val countLabel = policyGroupMemberCountLabel(group)
                 val subtitle = buildString {
                     if (selectedName.isNotBlank()) {
                         append(selectedName)
                         append(" · ")
                     }
-                    append(stringResource(R.string.node_count, group.items.size))
+                    append(countLabel)
                 }
                 Text(
                     text = subtitle,
@@ -670,4 +667,23 @@ internal fun PolicyGroup.displayMembers(sort: Int, live: Boolean): List<PolicyMe
     2 -> items.sortedWith(compareBy<PolicyMember> { it.type }.thenBy { it.displayName.lowercase() })
     3 -> if (live) items.sortedBy { it.delay.takeIf { delay -> delay > 0 } ?: Int.MAX_VALUE } else items
     else -> items
+}
+
+private val PolicyBuiltInOrGroupTypes = setOf(
+    "direct", "block", "reject", "dns", "selector", "urltest", "fallback",
+)
+
+internal fun PolicyMember.isRealProxyNode(): Boolean =
+    type.isNotBlank() && type.lowercase() !in PolicyBuiltInOrGroupTypes
+
+@Composable
+private fun policyGroupMemberCountLabel(group: PolicyGroup): String {
+    val nodeCount = group.items.count { it.isRealProxyNode() }
+    val policyCount = group.items.size - nodeCount
+    return when {
+        nodeCount > 0 && policyCount > 0 -> stringResource(R.string.policy_nodes_and_policies, nodeCount, policyCount)
+        nodeCount > 0 -> stringResource(R.string.node_count, nodeCount)
+        policyCount > 0 -> stringResource(R.string.policy_item_count, policyCount)
+        else -> stringResource(R.string.node_count, 0)
+    }
 }

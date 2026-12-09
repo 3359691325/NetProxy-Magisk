@@ -2,7 +2,6 @@ package com.fanjv.netproxy.feature.catalog.presentation.nodes.list.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,18 +95,10 @@ internal fun NodeCard(
     val density = LocalDensity.current
     val titleHeight = with(density) { titleStyle.lineHeight.toDp() }
     val badgeRowHeight = if (itemSize == 2) 18.dp else 21.dp
-    val shape = RoundedCornerShape(cornerRadius)
-    val borderColor = if (selected) {
-        colorScheme.primary.copy(alpha = if (isDark) 0.72f else 0.55f)
-    } else {
-        colorScheme.outline.copy(alpha = if (isDark) 0.16f else 0.12f)
-    }
-
     AppContentCard(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { this.selected = selected }
-            .border(width = if (selected) 1.5.dp else 0.75.dp, color = borderColor, shape = shape),
+            .semantics { this.selected = selected },
         cornerRadius = cornerRadius,
         insideMargin = PaddingValues(0.dp),
         selected = selected,

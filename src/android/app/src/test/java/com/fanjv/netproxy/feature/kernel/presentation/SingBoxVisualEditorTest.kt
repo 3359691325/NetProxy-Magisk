@@ -68,4 +68,25 @@ class SingBoxVisualEditorTest {
         val cleared = SingBoxVisualJsonHelper.withStringList(added, "domain_suffix", emptyList())
         assertTrue("domain_suffix" !in cleared)
     }
+
+    @Test
+    fun itemPrimaryTitleAndSubtitleHandleJsonArrayTagAndObjectResolverWithoutCrashing() {
+        val ruleSetWithArrayTag = JsonObject(
+            mapOf(
+                "tag" to JsonArray(listOf(JsonPrimitive("block"), JsonPrimitive("direct"), JsonPrimitive("proxy"))),
+                "type" to JsonPrimitive("local"),
+                "format" to JsonPrimitive("source"),
+                "path" to JsonArray(listOf(JsonPrimitive("rules/local/block.json"))),
+            )
+        )
+        assertEquals("block, direct, proxy", itemPrimaryTitle(ruleSetWithArrayTag, 0))
+        assertEquals("rules/local/block.json", itemSubtitle(ruleSetWithArrayTag))
+
+        val resolverObj = JsonObject(
+            mapOf("server" to JsonPrimitive("dns_direct"), "strategy" to JsonPrimitive("prefer_ipv4"))
+        )
+        assertEquals("dns_direct", SingBoxVisualJsonHelper.displayTextOrNull(resolverObj))
+        assertNull(SingBoxVisualJsonHelper.stringOrNull(resolverObj))
+        assertNull(SingBoxVisualJsonHelper.booleanOrNull(resolverObj))
+    }
 }

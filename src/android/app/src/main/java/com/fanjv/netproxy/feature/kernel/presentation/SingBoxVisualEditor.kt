@@ -28,7 +28,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -64,10 +63,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -188,6 +183,26 @@ internal object SingBoxVisualJsonHelper {
         mutable.add(to, item)
         return mutable
     }
+
+    fun stringOrNull(element: JsonElement?): String? =
+        (element as? JsonPrimitive)?.contentOrNull
+
+    fun booleanOrNull(element: JsonElement?): Boolean? =
+        (element as? JsonPrimitive)?.booleanOrNull
+
+    fun intOrNull(element: JsonElement?): Int? =
+        (element as? JsonPrimitive)?.intOrNull
+
+    fun displayTextOrNull(element: JsonElement?): String? = when (element) {
+        is JsonPrimitive -> element.contentOrNull?.takeIf(String::isNotBlank)
+        is JsonArray -> element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+            .joinToString(", ")
+            .takeIf(String::isNotBlank)
+        is JsonObject -> stringOrNull(element["server"])
+            ?: stringOrNull(element["tag"])
+            ?: stringOrNull(element["type"])
+        else -> null
+    }
 }
 
 private val ArrayConfigSections = setOf(
@@ -222,7 +237,6 @@ internal fun SingBoxVisualEditor(
     root: JsonObject,
     contentPadding: PaddingValues,
     onRootChange: (JsonObject) -> Unit,
-    onSwitchToRawJson: () -> Unit,
 ) {
     val effectiveSection = section.ifEmpty {
         when {
@@ -321,42 +335,6 @@ internal fun SingBoxVisualEditor(
             }
         }
 
-        item(key = "visual_raw_json_hint") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colorScheme.secondaryContainer.copy(alpha = 0.65f))
-                    .clickable(onClick = onSwitchToRawJson)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Code,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.visual_editor_raw_json_tip),
-                        fontSize = 12.sp,
-                        color = colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.visual_editor_mode_json),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.primary,
-                )
-            }
-        }
     }
 }
 
@@ -367,10 +345,10 @@ private fun LogVisualEditor(
     onRootChange: (JsonObject) -> Unit,
 ) {
     val logObj = SingBoxVisualJsonHelper.sectionObject(root, "log")
-    val disabled = logObj["disabled"]?.jsonPrimitive?.booleanOrNull ?: false
-    val timestamp = logObj["timestamp"]?.jsonPrimitive?.booleanOrNull ?: true
-    val level = logObj["level"]?.jsonPrimitive?.contentOrNull ?: "info"
-    val output = logObj["output"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    val disabled = logObj["disabled"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false
+    val timestamp = logObj["timestamp"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: true
+    val level = logObj["level"].let(SingBoxVisualJsonHelper::stringOrNull) ?: "info"
+    val output = logObj["output"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
@@ -443,7 +421,7 @@ private fun ExperimentalVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
             SwitchPreference(
                 title = stringResource(R.string.visual_exp_cache_enabled),
-                checked = cacheObj["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = cacheObj["enabled"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "experimental") {
@@ -456,7 +434,7 @@ private fun ExperimentalVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_exp_store_fakeip),
-                checked = cacheObj["store_fakeip"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = cacheObj["store_fakeip"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "experimental") {
@@ -469,7 +447,7 @@ private fun ExperimentalVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_exp_store_rdns),
-                checked = cacheObj["store_rdns"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = cacheObj["store_rdns"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "experimental") {
@@ -483,7 +461,7 @@ private fun ExperimentalVisualEditor(
             Box(Modifier.padding(16.dp)) {
                 VisualEditableTextRow(
                     label = stringResource(R.string.visual_exp_cache_path),
-                    value = cacheObj["path"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    value = cacheObj["path"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                     placeholder = "cache.db",
                     editable = editable,
                     onSave = { next ->
@@ -503,7 +481,7 @@ private fun ExperimentalVisualEditor(
             Spacer(Modifier.height(8.dp))
             VisualOptionChips(
                 options = ClashModes,
-                selected = clashObj["default_mode"]?.jsonPrimitive?.contentOrNull ?: "rule",
+                selected = clashObj["default_mode"].let(SingBoxVisualJsonHelper::stringOrNull) ?: "rule",
                 enabled = editable,
                 onSelect = { mode ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "experimental") {
@@ -516,7 +494,7 @@ private fun ExperimentalVisualEditor(
             Spacer(Modifier.height(14.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_exp_external_controller),
-                value = clashObj["external_controller"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = clashObj["external_controller"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = "127.0.0.1:9090",
                 editable = editable,
                 onSave = { next ->
@@ -530,7 +508,7 @@ private fun ExperimentalVisualEditor(
             Spacer(Modifier.height(10.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_exp_secret),
-                value = clashObj["secret"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = clashObj["secret"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = stringResource(R.string.visual_optional_default),
                 editable = editable,
                 onSave = { next ->
@@ -544,7 +522,7 @@ private fun ExperimentalVisualEditor(
             Spacer(Modifier.height(10.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_exp_external_ui),
-                value = clashObj["external_ui"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = clashObj["external_ui"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = stringResource(R.string.visual_optional_default),
                 editable = editable,
                 onSave = { next ->
@@ -568,8 +546,8 @@ private fun DnsVisualEditor(
     val dnsObj = SingBoxVisualJsonHelper.sectionObject(root, "dns")
     val servers = (dnsObj["servers"] as? JsonArray)?.toList() ?: emptyList()
     val rules = (dnsObj["rules"] as? JsonArray)?.toList() ?: emptyList()
-    val strategy = dnsObj["strategy"]?.jsonPrimitive?.contentOrNull.orEmpty()
-    val finalServer = dnsObj["final"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    val strategy = dnsObj["strategy"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty()
+    val finalServer = dnsObj["final"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         VisualGroupHeader(stringResource(R.string.visual_dns_general))
@@ -603,7 +581,7 @@ private fun DnsVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
             SwitchPreference(
                 title = stringResource(R.string.visual_dns_independent_cache),
-                checked = dnsObj["independent_cache"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = dnsObj["independent_cache"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "dns") {
@@ -614,7 +592,7 @@ private fun DnsVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_dns_optimistic),
-                checked = dnsObj["optimistic"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = dnsObj["optimistic"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "dns") {
@@ -625,7 +603,7 @@ private fun DnsVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_dns_disable_cache),
-                checked = dnsObj["disable_cache"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = dnsObj["disable_cache"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "dns") {
@@ -680,7 +658,7 @@ private fun RouteVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_route_final),
-                value = routeObj["final"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = routeObj["final"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = "Proxy",
                 editable = editable,
                 onSave = { next ->
@@ -692,12 +670,19 @@ private fun RouteVisualEditor(
             Spacer(Modifier.height(10.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_route_default_resolver),
-                value = routeObj["default_domain_resolver"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = SingBoxVisualJsonHelper.displayTextOrNull(routeObj["default_domain_resolver"]).orEmpty(),
                 placeholder = "dns_direct",
                 editable = editable,
                 onSave = { next ->
-                    onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "route") {
-                        SingBoxVisualJsonHelper.withStringOrRemove(it, "default_domain_resolver", next)
+                    onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "route") { currentRoute ->
+                        val existing = currentRoute["default_domain_resolver"]
+                        if (existing is JsonObject) {
+                            SingBoxVisualJsonHelper.withNestedObject(currentRoute, "default_domain_resolver") { resolverObj ->
+                                SingBoxVisualJsonHelper.withStringOrRemove(resolverObj, "server", next)
+                            }
+                        } else {
+                            SingBoxVisualJsonHelper.withStringOrRemove(currentRoute, "default_domain_resolver", next)
+                        }
                     })
                 },
             )
@@ -706,7 +691,7 @@ private fun RouteVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
             SwitchPreference(
                 title = stringResource(R.string.visual_route_find_process),
-                checked = routeObj["find_process"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = routeObj["find_process"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "route") {
@@ -717,7 +702,7 @@ private fun RouteVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_route_auto_detect),
-                checked = routeObj["auto_detect_interface"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = routeObj["auto_detect_interface"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "route") {
@@ -768,7 +753,7 @@ private fun NtpVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
             SwitchPreference(
                 title = stringResource(R.string.visual_ntp_enabled),
-                checked = ntpObj["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = ntpObj["enabled"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "ntp") {
@@ -779,7 +764,7 @@ private fun NtpVisualEditor(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(
                 title = stringResource(R.string.visual_ntp_write_to_system),
-                checked = ntpObj["write_to_system"]?.jsonPrimitive?.booleanOrNull ?: false,
+                checked = ntpObj["write_to_system"].let(SingBoxVisualJsonHelper::booleanOrNull) ?: false,
                 enabled = editable,
                 onCheckedChange = { checked ->
                     onRootChange(SingBoxVisualJsonHelper.updateSectionObject(root, "ntp") {
@@ -791,7 +776,7 @@ private fun NtpVisualEditor(
         AppContentCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_ntp_server),
-                value = ntpObj["server"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = ntpObj["server"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = "time.apple.com",
                 editable = editable,
                 onSave = { next ->
@@ -803,7 +788,7 @@ private fun NtpVisualEditor(
             Spacer(Modifier.height(10.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_ntp_port),
-                value = ntpObj["server_port"]?.jsonPrimitive?.intOrNull?.toString().orEmpty(),
+                value = ntpObj["server_port"].let(SingBoxVisualJsonHelper::intOrNull)?.toString().orEmpty(),
                 placeholder = "123",
                 editable = editable,
                 onSave = { next ->
@@ -815,7 +800,7 @@ private fun NtpVisualEditor(
             Spacer(Modifier.height(10.dp))
             VisualEditableTextRow(
                 label = stringResource(R.string.visual_ntp_interval),
-                value = ntpObj["interval"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                value = ntpObj["interval"].let(SingBoxVisualJsonHelper::stringOrNull).orEmpty(),
                 placeholder = "30m",
                 editable = editable,
                 onSave = { next ->
@@ -1249,8 +1234,8 @@ private fun ObjectArrayInlineList(
         items.forEachIndexed { index, element ->
             val obj = element as? JsonObject
             val primaryLabel = obj?.let { itemPrimaryTitle(it, index) } ?: element.toString().trim('"')
-            val typeTag = obj?.get("type")?.jsonPrimitive?.contentOrNull
-                ?: obj?.get("action")?.jsonPrimitive?.contentOrNull
+            val typeTag = obj?.get("type").let(SingBoxVisualJsonHelper::stringOrNull)
+                ?: obj?.get("action").let(SingBoxVisualJsonHelper::stringOrNull)
             val subtitle = obj?.let { itemSubtitle(it) }.orEmpty()
 
             AppContentCard(
@@ -1746,12 +1731,12 @@ private fun SmallIconAction(
     }
 }
 
-private fun itemPrimaryTitle(obj: JsonObject, index: Int): String {
-    val tag = obj["tag"]?.jsonPrimitive?.contentOrNull
+internal fun itemPrimaryTitle(obj: JsonObject, index: Int): String {
+    val tag = SingBoxVisualJsonHelper.displayTextOrNull(obj["tag"])
     if (!tag.isNullOrBlank()) return tag
-    val outbound = obj["outbound"]?.jsonPrimitive?.contentOrNull
-    val server = obj["server"]?.jsonPrimitive?.contentOrNull
-    val action = obj["action"]?.jsonPrimitive?.contentOrNull
+    val outbound = SingBoxVisualJsonHelper.displayTextOrNull(obj["outbound"])
+    val server = SingBoxVisualJsonHelper.displayTextOrNull(obj["server"])
+    val action = SingBoxVisualJsonHelper.displayTextOrNull(obj["action"])
     return when {
         !outbound.isNullOrBlank() -> "→ $outbound"
         !server.isNullOrBlank() -> "→ $server"
@@ -1760,25 +1745,25 @@ private fun itemPrimaryTitle(obj: JsonObject, index: Int): String {
     }
 }
 
-private fun itemSubtitle(obj: JsonObject): String {
+internal fun itemSubtitle(obj: JsonObject): String {
     val parts = buildList {
-        obj["server"]?.jsonPrimitive?.contentOrNull?.let { s ->
-            val port = obj["server_port"]?.jsonPrimitive?.contentOrNull
+        SingBoxVisualJsonHelper.stringOrNull(obj["server"])?.let { s ->
+            val port = SingBoxVisualJsonHelper.stringOrNull(obj["server_port"])
             add(if (port != null) "$s:$port" else s)
         }
-        obj["listen"]?.jsonPrimitive?.contentOrNull?.let { l ->
-            val port = obj["listen_port"]?.jsonPrimitive?.contentOrNull
+        SingBoxVisualJsonHelper.stringOrNull(obj["listen"])?.let { l ->
+            val port = SingBoxVisualJsonHelper.stringOrNull(obj["listen_port"])
             add(if (port != null) "$l:$port" else l)
         }
-        obj["url"]?.jsonPrimitive?.contentOrNull?.let(::add)
-        obj["path"]?.jsonPrimitive?.contentOrNull?.let(::add)
-        obj["detour"]?.jsonPrimitive?.contentOrNull?.let { add("detour: $it") }
-        obj["clash_mode"]?.jsonPrimitive?.contentOrNull?.let { add("mode: $it") }
+        SingBoxVisualJsonHelper.displayTextOrNull(obj["url"])?.let(::add)
+        SingBoxVisualJsonHelper.displayTextOrNull(obj["path"])?.let(::add)
+        SingBoxVisualJsonHelper.stringOrNull(obj["detour"])?.let { add("detour: $it") }
+        SingBoxVisualJsonHelper.stringOrNull(obj["clash_mode"])?.let { add("mode: $it") }
         (obj["rule_set"] as? JsonArray)?.let { arr ->
             if (arr.isNotEmpty()) add("rule_set: ${arr.joinToString(",") { it.toString().trim('"') }}")
         }
-        obj["rule_set"]?.let { elem ->
-            if (elem is JsonPrimitive) add("rule_set: ${elem.contentOrNull.orEmpty()}")
+        (obj["rule_set"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)?.let {
+            add("rule_set: $it")
         }
         (obj["domain_suffix"] as? JsonArray)?.let { arr ->
             if (arr.isNotEmpty()) add("domain_suffix(${arr.size})")

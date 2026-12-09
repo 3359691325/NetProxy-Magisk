@@ -510,7 +510,6 @@ internal fun SingBoxJsonEditScreen(
                             root = rootObj,
                             contentPadding = innerPadding,
                             onRootChange = ::applyVisualRoot,
-                            onSwitchToRawJson = { isVisualMode = false },
                         )
                     } else {
                         Box(

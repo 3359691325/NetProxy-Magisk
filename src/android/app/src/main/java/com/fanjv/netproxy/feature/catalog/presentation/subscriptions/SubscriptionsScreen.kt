@@ -163,20 +163,10 @@ internal fun SubscriptionsScreen(
                     title = stringResource(R.string.resources),
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        if (subscriptionCount > 0) {
-                            AppBarButton(
-                                enabled = state.operation.isEmpty(),
-                                onClick = viewModel::updateAll
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
-                                    contentDescription = stringResource(R.string.subscription_update_all),
-                                    tint = colorScheme.onSurface
-                                )
+                        if (state.groups.isEmpty()) {
+                            AppBarButton(onClick = { showAddActions = true }) {
+                                Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.common_add))
                             }
-                        }
-                        AppBarButton(onClick = { showAddActions = true }) {
-                            Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.common_add))
                         }
                     }
                 )

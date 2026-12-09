@@ -66,8 +66,6 @@ import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
 import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
-import com.fanjv.netproxy.core.ui.component.TopBarMenuAction
-import com.fanjv.netproxy.core.ui.component.TopBarMoreMenu
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
@@ -123,9 +121,6 @@ internal fun SingBoxKernelSettingsScreen(
     }
     val checkSuccess = stringResource(R.string.singbox_check_success)
     val checkFailed = stringResource(R.string.singbox_check_failed)
-    val updateRemoteRulesLabel = stringResource(R.string.singbox_update_remote_rules)
-    val updateRemoteRulesSummary = stringResource(R.string.singbox_update_remote_rules_summary)
-    val updatingRemoteRulesLabel = stringResource(R.string.singbox_updating_remote_rules)
     val resources = androidx.compose.ui.platform.LocalResources.current
     val triggerRemoteRuleUpdate: () -> Unit = {
         viewModel.updateRemoteRules { total, updated, failed, errorMessage ->
@@ -156,40 +151,19 @@ internal fun SingBoxKernelSettingsScreen(
         }
     }
 
-    TopBarMoreMenu(
-        actions = listOf(
-            TopBarMenuAction(
-                text = updateRemoteRulesLabel,
-                enabled = state.documents.isNotEmpty() && !state.isUpdatingRemoteRules,
-                onClick = triggerRemoteRuleUpdate,
-            ),
-            TopBarMenuAction(
-                text = stringResource(R.string.restart_core),
-                enabled = state.documents.isNotEmpty(),
-                onClick = viewModel::restartService,
-            ),
-            TopBarMenuAction(
-                text = stringResource(R.string.singbox_check_all),
-                enabled = state.documents.isNotEmpty(),
-                onClick = triggerCheckConfig,
-            ),
-        ),
-        contentDescription = stringResource(R.string.more_actions),
-    ) { moreButton ->
-        Scaffold(
-            snackbarHost = { AppSnackbarHost(snackbarHostState) },
-            topBar = {
-                BlurredBar(backdrop) {
-                    AdaptiveTopAppBar(
-                        color = barColor,
-                        title = stringResource(R.string.kernel_settings),
-                        navigationIcon = { BackIconButton(onClick = onBack) },
-                        scrollBehavior = scrollBehavior,
-                        actions = { moreButton() },
-                    )
-                }
-            },
-        ) { innerPadding ->
+    Scaffold(
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
+        topBar = {
+            BlurredBar(backdrop) {
+                AdaptiveTopAppBar(
+                    color = barColor,
+                    title = stringResource(R.string.kernel_settings),
+                    navigationIcon = { BackIconButton(onClick = onBack) },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
+        },
+    ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -218,6 +192,7 @@ internal fun SingBoxKernelSettingsScreen(
                         item(key = "kernel_quick_actions") {
                             KernelQuickActionsCard(
                                 isUpdatingRemoteRules = state.isUpdatingRemoteRules,
+                                remoteRulesLastUpdated = state.remoteRulesLastUpdated,
                                 onCheckConfig = triggerCheckConfig,
                                 onUpdateRules = triggerRemoteRuleUpdate,
                                 onRestartCore = viewModel::restartService,
@@ -232,47 +207,11 @@ internal fun SingBoxKernelSettingsScreen(
                             )
                         }
                         if (localRuleDocuments.isNotEmpty()) {
-                            groupedCardSection(
+                            documentSection(
                                 keyPrefix = "singbox_local_rules",
                                 title = { stringResource(R.string.singbox_rule_files) },
-                                items = listOf(
-                                    CardItem("remote_rules_update") {
-                                        ArrowPreference(
-                                            title = updateRemoteRulesLabel,
-                                            summary = when {
-                                                state.isUpdatingRemoteRules -> updatingRemoteRulesLabel
-                                                state.remoteRulesLastUpdated != null -> stringResource(
-                                                    R.string.singbox_remote_rules_last_updated,
-                                                    state.remoteRulesLastUpdated.orEmpty(),
-                                                )
-                                                else -> updateRemoteRulesSummary
-                                            },
-                                            enabled = !state.isUpdatingRemoteRules,
-                                            startAction = {
-                                                TelegramIconBadge(
-                                                    imageVector = Icons.Rounded.CloudDownload,
-                                                    backgroundColor = TelegramBadgeColors.Blue,
-                                                )
-                                            },
-                                            onClick = triggerRemoteRuleUpdate,
-                                        )
-                                    }
-                                ) + localRuleDocuments.map { document ->
-                                    val (icon, tint) = documentBadge(document)
-                                    CardItem(document.id) {
-                                        ArrowPreference(
-                                            title = documentTitle(document),
-                                            summary = documentSummary(document),
-                                            startAction = {
-                                                TelegramIconBadge(
-                                                    imageVector = icon,
-                                                    backgroundColor = tint,
-                                                )
-                                            },
-                                            onClick = { navigator.push(Route.JsonEdit(document.id)) },
-                                        )
-                                    }
-                                },
+                                documents = localRuleDocuments,
+                                onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                             )
                         }
                         if (advancedConfigDocuments.isNotEmpty()) {
@@ -296,12 +235,12 @@ internal fun SingBoxKernelSettingsScreen(
                 }
             }
         }
-    }
 }
 
 @Composable
 private fun KernelQuickActionsCard(
     isUpdatingRemoteRules: Boolean,
+    remoteRulesLastUpdated: String?,
     onCheckConfig: () -> Unit,
     onUpdateRules: () -> Unit,
     onRestartCore: () -> Unit,
@@ -342,6 +281,17 @@ private fun KernelQuickActionsCard(
                 enabled = true,
                 onClick = onRestartCore,
                 modifier = Modifier.weight(1f),
+            )
+        }
+        if (!remoteRulesLastUpdated.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.singbox_remote_rules_last_updated, remoteRulesLastUpdated),
+                fontSize = 11.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }

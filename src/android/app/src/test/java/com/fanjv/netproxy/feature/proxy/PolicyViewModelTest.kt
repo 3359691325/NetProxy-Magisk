@@ -228,8 +228,11 @@ class PolicyViewModelTest {
             val restarted = withTimeout(5_000) {
                 reopened.state.first { it.live && it.snapshot?.coreIdentity == 1235L }
             }
-            assertEquals(listOf(listOf(0, 0), listOf(0)), restarted.delaysByGroup())
-            assertEquals(PolicyDelays(1235), PolicyDelayStore({ stored }, {}).load())
+            assertEquals(measured, restarted.delaysByGroup())
+            assertEquals(
+                PolicyDelays(1235, mapOf("Work / 组" to mapOf("direct" to 20, "Example/日本" to 41))),
+                PolicyDelayStore({ stored }, {}).load(),
+            )
             assertEquals(1, requests)
         } finally {
             scope.cancel()

@@ -868,4 +868,6 @@
     <string name="visual_rule_ip_cidr">IP / CIDR 网段</string>
     <string name="visual_rule_package_name">应用包名</string>
     <string name="visual_rule_process_name">进程名称</string>
+    <string name="policy_nodes_and_policies">%1$d 个节点 · %2$d 项策略</string>
+    <string name="policy_item_count">%1$d 项策略</string>
 </resources>
