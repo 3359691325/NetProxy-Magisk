@@ -51,10 +51,14 @@ internal class LogsViewModel(
 
     private var connectionSamples: Map<String, ConnectionSample> = emptyMap()
     private var lastTotalSample: ConnectionSample? = null
-    private var appByPackage: Map<String, AndroidApp> = emptyMap()
-    private var appByUid: Map<Int, AndroidApp> = emptyMap()
-    private var appByAppId: Map<Int, AndroidApp> = emptyMap()
-    private var appsLoaded: Boolean = false
+    @Volatile private var appByPackage: Map<String, AndroidApp> = emptyMap()
+    @Volatile private var appByUid: Map<Int, AndroidApp> = emptyMap()
+    @Volatile private var appByAppId: Map<Int, AndroidApp> = emptyMap()
+    private var appsLoadJob: Job? = null
+
+    init {
+        preloadApps()
+    }
 
     private fun invalidate(type: LogType): Long {
         reads.remove(type)?.cancel()
@@ -82,7 +86,7 @@ internal class LogsViewModel(
     }
 
     suspend fun refreshConnections() {
-        ensureAppsLoaded()
+        preloadApps()
         runCatching {
             repository.readConnections()
         }.onSuccess { snapshot ->
@@ -245,33 +249,63 @@ internal class LogsViewModel(
         }
     }
 
-    private suspend fun ensureAppsLoaded() {
+    private fun preloadApps() {
         val repo = appPackageRepository ?: return
-        if (appsLoaded) return
-        appsLoaded = true
-        runCatching {
-            val snapshot = repo.snapshot()
-            withContext(Dispatchers.Default) {
-                val byPkg = HashMap<String, AndroidApp>()
-                val byUid = HashMap<Int, AndroidApp>()
-                val byAppId = HashMap<Int, AndroidApp>()
-                for (user in snapshot.users.sortedBy { it.id }) {
-                    for (app in user.apps) {
-                        byPkg.putIfAbsent(app.packageName, app)
-                        byUid.putIfAbsent(app.uid, app)
-                        byAppId.putIfAbsent(app.uid % 100_000, app)
+        if (appByPackage.isNotEmpty()) return
+        if (appsLoadJob?.isActive == true) return
+        appsLoadJob = viewModelScope.launch {
+            runCatching {
+                val snapshot = repo.snapshot()
+                val maps = withContext(Dispatchers.Default) {
+                    val byPkg = HashMap<String, AndroidApp>()
+                    val byUid = HashMap<Int, AndroidApp>()
+                    val byAppId = HashMap<Int, AndroidApp>()
+                    for (user in snapshot.users.sortedBy { it.id }) {
+                        for (app in user.apps) {
+                            byPkg.putIfAbsent(app.packageName, app)
+                            byUid.putIfAbsent(app.uid, app)
+                            byAppId.putIfAbsent(app.uid % 100_000, app)
+                        }
                     }
+                    Triple(byPkg, byUid, byAppId)
                 }
-                appByPackage = byPkg
-                appByUid = byUid
-                appByAppId = byAppId
-                if (byPkg.isEmpty()) {
-                    appsLoaded = false
+                currentCoroutineContext().ensureActive()
+                appByPackage = maps.first
+                appByUid = maps.second
+                appByAppId = maps.third
+                if (maps.first.isNotEmpty()) {
+                    enrichDisplayedConnections(repo)
                 }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
             }
-        }.onFailure { error ->
-            if (error is CancellationException) throw error
-            appsLoaded = false
+        }
+    }
+
+    private fun enrichDisplayedConnections(repo: AppPackageRepository) {
+        val currentItems = _state.value.connections.items
+        if (currentItems.isEmpty()) return
+        val iconKeys = ArrayList<String>()
+        val updatedItems = currentItems.map { item ->
+            val resolved = resolveAppInfo(item.packageName, item.appLabel, item.uid)
+            if (resolved.third.isNotEmpty()) {
+                iconKeys.add(resolved.third)
+            }
+            if (resolved.first != item.appLabel || resolved.second != item.packageName || resolved.third != item.iconKey) {
+                item.copy(
+                    appLabel = resolved.first,
+                    packageName = resolved.second,
+                    iconKey = resolved.third,
+                )
+            } else {
+                item
+            }
+        }
+        _state.update { it.copy(connections = it.connections.copy(items = updatedItems)) }
+        if (iconKeys.isNotEmpty()) {
+            viewModelScope.launch {
+                AppIconCache.loadMissing(iconKeys, repo)
+            }
         }
     }
 

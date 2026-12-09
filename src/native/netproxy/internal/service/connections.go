@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/logfile"
@@ -106,7 +107,55 @@ func ReadConnections(ctx context.Context, options Options, runtimeConfig string,
 	return snapshot, nil
 }
 
-func queryClashConnections(ctx context.Context, runtimeConfig string) (ConnectionsSnapshot, error) {
+type cachedClashEndpoint struct {
+	path    string
+	modTime int64
+	size    int64
+	host    string
+	secret  string
+}
+
+type cachedRecentLog struct {
+	path    string
+	modTime int64
+	size    int64
+	entries []ConnectionItem
+}
+
+var (
+	clashHTTPClient = &http.Client{
+		Transport: &http.Transport{
+			MaxIdleConns:        4,
+			MaxIdleConnsPerHost: 4,
+			IdleConnTimeout:     30 * time.Second,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	clashEndpointMu    sync.Mutex
+	clashEndpointCache cachedClashEndpoint
+	recentLogMu        sync.Mutex
+	recentLogCache     cachedRecentLog
+)
+
+func loadClashEndpoint(runtimeConfig string) (string, string, error) {
+	info, err := os.Stat(runtimeConfig)
+	if err != nil {
+		return "", "", policyError("api_failed", "无法读取核心连接接口配置")
+	}
+	modTime := info.ModTime().UnixNano()
+	size := info.Size()
+
+	clashEndpointMu.Lock()
+	if clashEndpointCache.path == runtimeConfig &&
+		clashEndpointCache.modTime == modTime &&
+		clashEndpointCache.size == size &&
+		clashEndpointCache.host != "" {
+		host, secret := clashEndpointCache.host, clashEndpointCache.secret
+		clashEndpointMu.Unlock()
+		return host, secret, nil
+	}
+	clashEndpointMu.Unlock()
+
 	var cfg struct {
 		Experimental struct {
 			Clash struct {
@@ -117,32 +166,44 @@ func queryClashConnections(ctx context.Context, runtimeConfig string) (Connectio
 	}
 	content, err := os.ReadFile(runtimeConfig)
 	if err != nil || json.Unmarshal(content, &cfg) != nil {
-		return ConnectionsSnapshot{}, policyError("api_failed", "无法读取核心连接接口配置")
+		return "", "", policyError("api_failed", "无法读取核心连接接口配置")
 	}
-	clash := cfg.Experimental.Clash
-	host, port, err := net.SplitHostPort(strings.TrimSpace(clash.Controller))
+	controller := strings.TrimSpace(cfg.Experimental.Clash.Controller)
+	host, port, err := net.SplitHostPort(controller)
 	n, portErr := strconv.ParseUint(port, 10, 16)
 	ip := net.ParseIP(host)
 	if err != nil || portErr != nil || n == 0 || ip == nil || !ip.IsLoopback() {
-		return ConnectionsSnapshot{}, policyError("api_failed", "实时连接查看需要启用本机 Clash 接口")
+		return "", "", policyError("api_failed", "实时连接查看需要启用本机 Clash 接口")
 	}
-	endpoint := url.URL{Scheme: "http", Host: strings.TrimSpace(clash.Controller), Path: "/connections"}
+
+	clashEndpointMu.Lock()
+	clashEndpointCache = cachedClashEndpoint{
+		path:    runtimeConfig,
+		modTime: modTime,
+		size:    size,
+		host:    controller,
+		secret:  cfg.Experimental.Clash.Secret,
+	}
+	clashEndpointMu.Unlock()
+	return controller, cfg.Experimental.Clash.Secret, nil
+}
+
+func queryClashConnections(ctx context.Context, runtimeConfig string) (ConnectionsSnapshot, error) {
+	controller, secret, err := loadClashEndpoint(runtimeConfig)
+	if err != nil {
+		return ConnectionsSnapshot{}, err
+	}
+	endpoint := url.URL{Scheme: "http", Host: controller, Path: "/connections"}
 	reqCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
 		return ConnectionsSnapshot{}, policyError("api_failed", "无法构建核心连接接口请求")
 	}
-	if clash.Secret != "" {
-		request.Header.Set("Authorization", "Bearer "+clash.Secret)
+	if secret != "" {
+		request.Header.Set("Authorization", "Bearer "+secret)
 	}
-	transport := &http.Transport{}
-	defer transport.CloseIdleConnections()
-	client := http.Client{
-		Transport:     transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	response, err := client.Do(request)
+	response, err := clashHTTPClient.Do(request)
 	if err != nil {
 		return ConnectionsSnapshot{}, policyError("api_failed", "无法访问核心连接接口")
 	}
@@ -274,11 +335,56 @@ var (
 )
 
 func readRecentLogConnections(coreLogPath string, active []ConnectionItem) []ConnectionItem {
-	content, err := logfile.TailLines(coreLogPath, recentLogTailLines)
-	if err != nil || len(content) == 0 {
+	info, err := os.Stat(coreLogPath)
+	if err != nil || info.Size() == 0 {
 		return nil
 	}
-	return parseRecentLogConnections(string(content), active)
+	modTime := info.ModTime().UnixNano()
+	size := info.Size()
+
+	recentLogMu.Lock()
+	var parsed []ConnectionItem
+	if recentLogCache.path == coreLogPath && recentLogCache.modTime == modTime && recentLogCache.size == size {
+		parsed = recentLogCache.entries
+		recentLogMu.Unlock()
+	} else {
+		recentLogMu.Unlock()
+		content, err := logfile.TailLines(coreLogPath, recentLogTailLines)
+		if err != nil || len(content) == 0 {
+			return nil
+		}
+		parsed = parseRecentLogConnections(string(content), nil)
+		recentLogMu.Lock()
+		recentLogCache = cachedRecentLog{
+			path:    coreLogPath,
+			modTime: modTime,
+			size:    size,
+			entries: parsed,
+		}
+		recentLogMu.Unlock()
+	}
+	if len(parsed) == 0 {
+		return nil
+	}
+	if len(active) == 0 {
+		out := make([]ConnectionItem, len(parsed))
+		copy(out, parsed)
+		return out
+	}
+	activeKeys := make(map[string]struct{}, len(active))
+	for _, item := range active {
+		key := strings.ToLower(item.Metadata.Host) + "|" + item.Metadata.DestinationIP + ":" + item.Metadata.DestinationPort
+		activeKeys[key] = struct{}{}
+	}
+	filtered := make([]ConnectionItem, 0, len(parsed))
+	for _, item := range parsed {
+		key := strings.ToLower(item.Metadata.Host) + "|" + item.Metadata.DestinationIP + ":" + item.Metadata.DestinationPort
+		if _, exists := activeKeys[key]; exists {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+	return filtered
 }
 
 func parseRecentLogConnections(content string, active []ConnectionItem) []ConnectionItem {
