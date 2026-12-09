@@ -2,12 +2,14 @@ package convert_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
 
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/convert"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/provider"
 )
 
 func TestSOCKSLink(t *testing.T) {
@@ -82,5 +84,36 @@ func TestAllowInsecureIsExplicit(t *testing.T) {
 	}
 	if !insecureOptions.TLS.Insecure {
 		t.Fatal("allow-insecure did not update TLS options")
+	}
+}
+
+func TestEmptyALPNIsOmittedOnImport(t *testing.T) {
+	link := "vless://3c0f47e3-a464-470c-a931-36b8a8d62fd6@69.63.218.142:8443?encryption=none&security=reality&sni=it.example.com&fp=chrome&pbk=tkmyb6Xk2aYMFxrQ35q6PMULtbdIKhaYGG9yySPJbHc&sid=fc1b&type=tcp&alpn=#vless-empty-alpn"
+	result, err := convert.Link(context.Background(), link, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := result.Document.Outbounds[0].Options.(*option.VLESSOutboundOptions)
+	if len(options.TLS.ALPN) != 0 {
+		t.Fatalf("expected empty ALPN to be cleared, got %#v", options.TLS.ALPN)
+	}
+	raw, err := provider.Marshal(context.Background(), result.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"alpn"`) {
+		t.Fatalf("marshaled JSON must not contain empty alpn field: %s", string(raw))
+	}
+}
+
+func TestValidALPNIsPreservedAndBlankEntriesTrimmed(t *testing.T) {
+	link := "vless://3c0f47e3-a464-470c-a931-36b8a8d62fd6@69.63.218.142:8443?encryption=none&security=tls&sni=it.example.com&type=tcp&alpn=h2,,http/1.1,#vless-alpn"
+	result, err := convert.Link(context.Background(), link, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := result.Document.Outbounds[0].Options.(*option.VLESSOutboundOptions)
+	if len(options.TLS.ALPN) != 2 || options.TLS.ALPN[0] != "h2" || options.TLS.ALPN[1] != "http/1.1" {
+		t.Fatalf("unexpected sanitized ALPN: %#v", options.TLS.ALPN)
 	}
 }

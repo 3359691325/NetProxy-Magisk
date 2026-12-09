@@ -239,6 +239,32 @@ func validateTag(tag string, seen map[string]struct{}) error {
 	return nil
 }
 
+// SanitizeTLS 清理节点 TLS 配置中的空 ALPN 项，避免导入含空 alpn 参数的节点后生成空 alpn 字段导致连接失败。
+func SanitizeTLS(document *Document) {
+	for index := range document.Outbounds {
+		wrapper, ok := document.Outbounds[index].Options.(option.OutboundTLSOptionsWrapper)
+		if !ok {
+			continue
+		}
+		tlsOptions := wrapper.TakeOutboundTLSOptions()
+		if tlsOptions == nil || len(tlsOptions.ALPN) == 0 {
+			continue
+		}
+		cleaned := make([]string, 0, len(tlsOptions.ALPN))
+		for _, item := range tlsOptions.ALPN {
+			if trimmed := strings.TrimSpace(item); trimmed != "" {
+				cleaned = append(cleaned, trimmed)
+			}
+		}
+		if len(cleaned) == 0 {
+			tlsOptions.ALPN = nil
+		} else {
+			tlsOptions.ALPN = cleaned
+		}
+		wrapper.ReplaceOutboundTLSOptions(tlsOptions)
+	}
+}
+
 func NormalizeTags(document *Document) {
 	used := make(map[string]int, len(document.Outbounds)+len(document.Endpoints))
 	unique := func(tag, fallback string) string {

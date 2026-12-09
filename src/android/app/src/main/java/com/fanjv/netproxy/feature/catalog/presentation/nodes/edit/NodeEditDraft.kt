@@ -73,7 +73,9 @@ internal data class NodeEditDraft(
         fun list(before: String, after: String, separator: String, vararg path: String) = patch(
             before, after,
             after.takeIf { it.isNotBlank() }?.let { value ->
-                JsonArray(value.split(separator).map(String::trim).filter(String::isNotEmpty).map(::JsonPrimitive))
+                value.split(separator).map(String::trim).filter(String::isNotEmpty)
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { JsonArray(it.map(::JsonPrimitive)) }
             }, *path
         )
 
