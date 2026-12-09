@@ -1,6 +1,10 @@
 package com.fanjv.netproxy.feature.catalog.presentation.nodes.list.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,22 +13,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fanjv.netproxy.R
-import androidx.compose.ui.semantics.selected
 import com.fanjv.netproxy.core.ui.component.AppContentCard
+import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -33,7 +42,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
-/** 单个节点卡片，只负责展示和把点击事件交给列表容器。 */
+/** 单个节点卡片：带选中高亮描边、协议胶囊与彩色延迟标签。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NodeCard(
@@ -46,15 +55,16 @@ internal fun NodeCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
+    val isDark = isInDarkTheme()
     val cornerRadius = when (itemSize) {
-        1 -> 12.dp
-        2 -> 8.dp
-        else -> 16.dp
+        1 -> 14.dp
+        2 -> 10.dp
+        else -> 18.dp
     }
     val innerPadding = when (itemSize) {
-        1 -> 12.dp
-        2 -> 8.dp
-        else -> 16.dp
+        1 -> PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        2 -> PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+        else -> PaddingValues(horizontal = 14.dp, vertical = 13.dp)
     }
     val titleFontSize = when (itemSize) {
         1 -> 13
@@ -62,9 +72,9 @@ internal fun NodeCard(
         else -> 14
     }
     val detailFontSize = when (itemSize) {
-        1 -> 11
-        2 -> 10
-        else -> 12
+        1 -> 10
+        2 -> 9
+        else -> 11
     }
     val lineHeightStyle = LineHeightStyle(
         alignment = LineHeightStyle.Alignment.Center,
@@ -73,34 +83,48 @@ internal fun NodeCard(
     val titleStyle = MiuixTheme.textStyles.body1.copy(
         fontSize = titleFontSize.sp,
         lineHeight = (titleFontSize + 6).sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = lineHeightStyle
     )
     val detailStyle = MiuixTheme.textStyles.body2.copy(
         fontSize = detailFontSize.sp,
-        lineHeight = (detailFontSize + 6).sp,
+        lineHeight = (detailFontSize + 4).sp,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = lineHeightStyle
     )
-    val valueStyle = detailStyle.copy(fontSize = (detailFontSize - 1).sp)
     val density = LocalDensity.current
     val titleHeight = with(density) { titleStyle.lineHeight.toDp() }
-    val detailHeight = with(density) { detailStyle.lineHeight.toDp() }
+    val badgeRowHeight = if (itemSize == 2) 18.dp else 21.dp
+    val shape = RoundedCornerShape(cornerRadius)
+    val borderColor = if (selected) {
+        colorScheme.primary.copy(alpha = if (isDark) 0.72f else 0.55f)
+    } else {
+        colorScheme.outline.copy(alpha = if (isDark) 0.16f else 0.12f)
+    }
+
     AppContentCard(
-        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { this.selected = selected }
+            .border(width = if (selected) 1.5.dp else 0.75.dp, color = borderColor, shape = shape),
         cornerRadius = cornerRadius,
         insideMargin = PaddingValues(0.dp),
         selected = selected,
         onClick = if (enabled) onClick else null,
         onLongPress = onLongClick,
     ) {
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .padding(innerPadding)) {
-            // 内容槽独立于文字度量，避免中文、emoji 和测速状态改变卡片高度。
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(innerPadding)
+        ) {
             Row(
-                modifier = Modifier.height(titleHeight),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(titleHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = title,
@@ -111,38 +135,81 @@ internal fun NodeCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (selected) {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
-                        contentDescription = null,
-                        modifier = Modifier.padding(start = 6.dp).size(14.dp),
-                        tint = colorScheme.primary,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(if (itemSize == 2) 16.dp else 18.dp)
+                            .clip(CircleShape)
+                            .background(colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(if (itemSize == 2) 10.dp else 12.dp),
+                            tint = colorScheme.primary,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(if (itemSize == 0) 8.dp else if (itemSize == 1) 4.dp else 2.dp))
+
+            Spacer(Modifier.height(if (itemSize == 0) 9.dp else if (itemSize == 1) 6.dp else 4.dp))
+
             Row(
-                modifier = Modifier.fillMaxWidth().height(detailHeight),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(badgeRowHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (protocol.isNotBlank()) {
-                    Text(
-                        text = protocol,
-                        modifier = Modifier.weight(1f),
-                        color = colorScheme.onSurfaceVariantActions,
-                        style = detailStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    val protoBg = if (selected) {
+                        colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
+                    } else {
+                        colorScheme.onSurface.copy(alpha = if (isDark) 0.10f else 0.06f)
+                    }
+                    val protoFg = if (selected) colorScheme.primary else colorScheme.onSurfaceVariantSummary
+                    Box(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(protoBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = protocol,
+                            color = protoFg,
+                            style = detailStyle.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
+
                 if (latency != null) {
-                    Text(
-                        text = latencyLabel(latency),
-                        modifier = Modifier.padding(start = 8.dp),
-                        color = latencyColor(latency),
-                        style = valueStyle.copy(fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    val fg = latencyColor(latency)
+                    val bg = fg.copy(alpha = if (isDark) 0.20f else 0.11f)
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(bg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = latencyLabel(latency),
+                            color = fg,
+                            style = detailStyle.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -160,10 +227,10 @@ private fun latencyLabel(value: String): String = when (value) {
 @Composable
 private fun latencyColor(value: String): Color = when (value) {
     "testing..." -> colorScheme.primary
-    "failed", "timeout" -> if (MiuixTheme.isDynamicColor) colorScheme.error else Color(0xFFF72727)
+    "failed", "timeout" -> if (MiuixTheme.isDynamicColor) colorScheme.error else Color(0xFFE53935)
     else -> when (value.toIntOrNull() ?: Int.MAX_VALUE) {
-        in 0..799 -> Color(0xFF32A852)
-        in 800..1499 -> Color(0xFFE39A20)
-        else -> if (MiuixTheme.isDynamicColor) colorScheme.error else Color(0xFFF05252)
+        in 0..799 -> Color(0xFF2E9E4F)
+        in 800..1499 -> Color(0xFFDF8B14)
+        else -> if (MiuixTheme.isDynamicColor) colorScheme.error else Color(0xFFE53935)
     }
 }

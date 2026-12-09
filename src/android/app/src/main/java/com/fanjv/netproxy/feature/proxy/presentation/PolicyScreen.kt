@@ -2,6 +2,8 @@ package com.fanjv.netproxy.feature.proxy.presentation
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +41,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.unit.sp
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
+import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -288,12 +301,32 @@ internal fun PolicyScreen(
                     }
                     shown.forEach { group ->
                         val open = tabbed || group.tag in openTags
-                        if (!tabbed) {
+                        val selectedMemberTag = state.selectedMember(group)
+                        val selectedMemberName = group.items.firstOrNull { it.tag == selectedMemberTag }?.displayName
+                            ?: selectedMemberTag
+                        val groupCanTest = canTest && group.items.any { it.runtimeAvailable }
+                        if (tabbed) {
+                            item(key = "banner:${group.tag}", span = { GridItemSpan(maxLineSpan) }) {
+                                PolicyGroupSummaryBanner(
+                                    group = group,
+                                    selectedName = selectedMemberName,
+                                    canTest = groupCanTest,
+                                    onTest = { viewModel.delay(group.tag) },
+                                )
+                            }
+                        } else {
                             item(key = "group:${group.tag}", span = { GridItemSpan(maxLineSpan) }) {
-                                PolicyGroupHeader(group.tag, group.items.size, open) {
-                                    selectedTag = group.tag
-                                    expanded = if (open) openTags - group.tag else openTags + group.tag
-                                }
+                                PolicyGroupHeader(
+                                    group = group,
+                                    selectedName = selectedMemberName,
+                                    expanded = open,
+                                    canTest = groupCanTest,
+                                    onTest = { viewModel.delay(group.tag) },
+                                    onClick = {
+                                        selectedTag = group.tag
+                                        expanded = if (open) openTags - group.tag else openTags + group.tag
+                                    },
+                                )
                             }
                         }
                         if (open) {
@@ -435,26 +468,189 @@ private fun NodePolicyGroupPicker(groups: List<String>, dismiss: () -> Unit, sav
 }
 
 @Composable
-private fun PolicyGroupHeader(name: String, count: Int, expanded: Boolean, onClick: () -> Unit) {
+private fun policyGroupVisual(type: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (type.lowercase()) {
+    "urltest" -> Icons.Rounded.AutoMode to TelegramBadgeColors.Green
+    "selector" -> Icons.Rounded.Tune to TelegramBadgeColors.Blue
+    else -> Icons.Rounded.Hub to TelegramBadgeColors.Purple
+}
+
+@Composable
+private fun policyGroupTypeLabel(type: String): String = when (type.lowercase()) {
+    "selector" -> stringResource(R.string.policy_type_selector)
+    "urltest" -> stringResource(R.string.policy_type_urltest)
+    "fallback" -> stringResource(R.string.policy_type_fallback)
+    else -> type.uppercase().ifBlank { "GROUP" }
+}
+
+@Composable
+private fun PolicyGroupSummaryBanner(
+    group: PolicyGroup,
+    selectedName: String,
+    canTest: Boolean,
+    onTest: () -> Unit,
+) {
+    val isDark = isInDarkTheme()
+    val (icon, badgeColor) = policyGroupVisual(group.type)
     AppContentCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        onClick = onClick,
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TelegramIconBadge(
+                imageVector = icon,
+                backgroundColor = badgeColor,
+                size = 38.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.padding(end = 0.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = group.tag,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeColor.copy(alpha = if (isDark) 0.22f else 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = policyGroupTypeLabel(group.type),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                val subtitle = buildString {
+                    if (selectedName.isNotBlank()) {
+                        append(stringResource(R.string.policy_current_selected, selectedName))
+                        append(" · ")
+                    }
+                    append(stringResource(R.string.node_count, group.items.size))
+                }
                 Text(
-                    text = name,
-                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = stringResource(R.string.node_count, count),
-                    style = MiuixTheme.textStyles.body2,
-                    color = colorScheme.onSurfaceVariantActions,
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (canTest) colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.12f)
+                        else colorScheme.surfaceContainer.copy(alpha = 0.6f)
+                    )
+                    .clickable(enabled = canTest, onClick = onTest)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Speed,
+                    contentDescription = stringResource(R.string.node_test_current_group),
+                    tint = if (canTest) colorScheme.primary else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                    modifier = Modifier.size(15.dp),
                 )
+                Text(
+                    text = stringResource(R.string.policy_quick_test),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (canTest) colorScheme.primary else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PolicyGroupHeader(
+    group: PolicyGroup,
+    selectedName: String,
+    expanded: Boolean,
+    canTest: Boolean,
+    onTest: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val isDark = isInDarkTheme()
+    val (icon, badgeColor) = policyGroupVisual(group.type)
+    AppContentCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+        onClick = onClick,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TelegramIconBadge(
+                imageVector = icon,
+                backgroundColor = badgeColor,
+                size = 34.dp,
+                iconSize = 18.dp,
+                modifier = Modifier.padding(end = 0.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = group.tag,
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = buildString {
+                    if (selectedName.isNotBlank()) {
+                        append(selectedName)
+                        append(" · ")
+                    }
+                    append(stringResource(R.string.node_count, group.items.size))
+                }
+                Text(
+                    text = subtitle,
+                    style = MiuixTheme.textStyles.body2,
+                    color = colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (canTest) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.11f))
+                        .clickable(onClick = onTest)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Speed,
+                        contentDescription = stringResource(R.string.node_test_current_group),
+                        modifier = Modifier.size(16.dp),
+                        tint = colorScheme.primary,
+                    )
+                }
             }
             Icon(
                 imageVector = if (expanded) MiuixIcons.Symbol.ExpandLess.toImageVector() else MiuixIcons.Symbol.ExpandMore1.toImageVector(),

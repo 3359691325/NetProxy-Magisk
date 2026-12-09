@@ -1,8 +1,10 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
@@ -63,7 +66,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/** 设置页：Nekogram / Telegram 风格居中品牌头与彩色圆角图标分组卡片。 */
+/** 设置页：重构为流量与分流、内核与诊断、系统与外观、关于四个清晰分组。 */
 @Composable
 internal fun SettingsScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
@@ -111,7 +114,7 @@ internal fun SettingsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp, bottom = 8.dp),
+                            .padding(top = 12.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -142,19 +145,63 @@ internal fun SettingsScreen(
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = BuildConfig.VERSION_NAME,
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(colorScheme.secondaryContainer)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = BuildConfig.VERSION_NAME,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (available) TelegramBadgeColors.Green.copy(alpha = 0.14f)
+                                        else colorScheme.secondaryContainer
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (available) TelegramBadgeColors.Green
+                                            else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
+                                        )
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (available) R.string.settings_module_ready
+                                        else R.string.settings_module_unavailable
+                                    ),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (available) TelegramBadgeColors.Green else colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
                     }
                 }
 
+                // 分组 1：流量与分流
                 groupedCardSection(
-                    keyPrefix = "settings_entries",
-                    title = { stringResource(R.string.settings_section_proxy) },
-                    titleTopPadding = 12.dp,
+                    keyPrefix = "settings_traffic",
+                    title = { stringResource(R.string.settings_section_traffic) },
+                    titleTopPadding = 10.dp,
                     items = listOf(
                         CardItem("inbound") {
                             ArrowPreference(
@@ -195,6 +242,14 @@ internal fun SettingsScreen(
                                 onClick = { navigator.push(Route.RoutingRules) }
                             )
                         },
+                    ),
+                )
+
+                // 分组 2：内核与诊断
+                groupedCardSection(
+                    keyPrefix = "settings_kernel_diag",
+                    title = { stringResource(R.string.settings_section_kernel_diag) },
+                    items = listOf(
                         CardItem("kernel") {
                             ArrowPreference(
                                 title = stringResource(R.string.kernel_settings),
@@ -208,9 +263,23 @@ internal fun SettingsScreen(
                                 onClick = { navigator.push(Route.KernelSettings) }
                             )
                         },
+                        CardItem("logs") {
+                            ArrowPreference(
+                                title = stringResource(R.string.logs),
+                                summary = stringResource(R.string.settings_logs_summary),
+                                startAction = {
+                                    TelegramIconBadge(
+                                        imageVector = Icons.Rounded.BugReport,
+                                        backgroundColor = TelegramBadgeColors.Red,
+                                    )
+                                },
+                                onClick = { navigator.push(Route.Logs) }
+                            )
+                        },
                     ),
                 )
 
+                // 分组 3：系统与外观
                 groupedCardSection(
                     keyPrefix = "settings_general",
                     title = { stringResource(R.string.settings_section_general) },
@@ -246,26 +315,16 @@ internal fun SettingsScreen(
                     },
                 )
 
+                // 分组 4：关于
                 groupedCardSection(
-                    keyPrefix = "settings_support",
-                    title = { stringResource(R.string.settings_section_support) },
+                    keyPrefix = "settings_about",
+                    title = { stringResource(R.string.settings_section_about) },
                     outerBottomPadding = 12.dp,
                     items = listOf(
-                        CardItem("logs") {
-                            ArrowPreference(
-                                title = stringResource(R.string.logs),
-                                startAction = {
-                                    TelegramIconBadge(
-                                        imageVector = Icons.Rounded.BugReport,
-                                        backgroundColor = TelegramBadgeColors.Red,
-                                    )
-                                },
-                                onClick = { navigator.push(Route.Logs) }
-                            )
-                        },
                         CardItem("about") {
                             ArrowPreference(
                                 title = stringResource(R.string.about),
+                                summary = stringResource(R.string.settings_about_summary),
                                 startAction = {
                                     TelegramIconBadge(
                                         imageVector = Icons.Rounded.ContactPage,

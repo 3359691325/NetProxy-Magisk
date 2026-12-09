@@ -2,6 +2,8 @@ package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +16,10 @@ import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +27,13 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +71,8 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
@@ -136,6 +148,10 @@ internal fun SubscriptionsScreen(
         if (nodeState.noticeId > 0) viewModel.refresh(silent = true)
     }
 
+    val subscriptionCount = state.groups.count { it.type == "subscription" }
+    val localCount = state.groups.size - subscriptionCount
+    val totalNodes = state.groups.sumOf { it.nodeCount }
+
     Scaffold(
         snackbarHost = {
             AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
@@ -147,7 +163,7 @@ internal fun SubscriptionsScreen(
                     title = stringResource(R.string.resources),
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        if (state.groups.any { it.type == "subscription" }) {
+                        if (subscriptionCount > 0) {
                             AppBarButton(
                                 enabled = state.operation.isEmpty(),
                                 onClick = viewModel::updateAll
@@ -176,8 +192,10 @@ internal fun SubscriptionsScreen(
         ) {
             when {
                 state.groups.isEmpty() -> ContentStatus(
-                    padding = PaddingValues(top = innerPadding.calculateTopPadding(),
-                        bottom = innerPadding.calculateBottomPadding() + bottomPadding),
+                    padding = PaddingValues(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding() + bottomPadding,
+                    ),
                     text = stringResource(if (state.loadFailed) R.string.subscriptions_read_failed else R.string.subscription_empty),
                     loading = state.loading,
                 )
@@ -196,6 +214,16 @@ internal fun SubscriptionsScreen(
                     ),
                     overscrollEffect = null
                 ) {
+                    item(key = "resource_overview") {
+                        ResourceOverviewCard(
+                            subscriptionCount = subscriptionCount,
+                            localCount = localCount,
+                            totalNodes = totalNodes,
+                            busy = state.operation.isNotEmpty(),
+                            onUpdateAll = viewModel::updateAll,
+                            onAdd = { showAddActions = true },
+                        )
+                    }
                     items(state.groups, key = CatalogGroupSummary::id) { group ->
                         CatalogGroupCard(
                             group = group,
@@ -219,7 +247,14 @@ internal fun SubscriptionsScreen(
         AppOverlayList(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             BasicComponent(
                 title = stringResource(R.string.subscription_add_url),
-                startAction = { OverlayActionIcon(Icons.Rounded.RssFeed) },
+                startAction = {
+                    TelegramIconBadge(
+                        imageVector = Icons.Rounded.RssFeed,
+                        backgroundColor = TelegramBadgeColors.Blue,
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                    )
+                },
                 onClick = {
                     showAddActions = false
                     navigator.push(Route.SubscriptionEdit(""))
@@ -229,7 +264,14 @@ internal fun SubscriptionsScreen(
             BasicComponent(
                 title = stringResource(R.string.node_single_link),
                 summary = stringResource(R.string.node_single_link_summary),
-                startAction = { OverlayActionIcon(Icons.Rounded.Link) },
+                startAction = {
+                    TelegramIconBadge(
+                        imageVector = Icons.Rounded.Link,
+                        backgroundColor = TelegramBadgeColors.Green,
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                    )
+                },
                 enabled = nodeState.operation.isEmpty(),
                 onClick = { showAddActions = false; addNode = true },
             )
@@ -237,7 +279,14 @@ internal fun SubscriptionsScreen(
             BasicComponent(
                 title = stringResource(R.string.node_local_file),
                 summary = stringResource(R.string.node_local_file_summary),
-                startAction = { OverlayActionIcon(Icons.Rounded.FileOpen) },
+                startAction = {
+                    TelegramIconBadge(
+                        imageVector = Icons.Rounded.FileOpen,
+                        backgroundColor = TelegramBadgeColors.Orange,
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                    )
+                },
                 enabled = nodeState.operation.isEmpty(),
                 onClick = { showAddActions = false; filePicker.launch(arrayOf("*/*")) },
             )
@@ -277,6 +326,135 @@ internal fun SubscriptionsScreen(
 }
 
 @Composable
+private fun ResourceOverviewCard(
+    subscriptionCount: Int,
+    localCount: Int,
+    totalNodes: Int,
+    busy: Boolean,
+    onUpdateAll: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    AppContentCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ResourceStatCell(
+                label = stringResource(R.string.resource_stat_subscriptions),
+                value = subscriptionCount.toString(),
+                accent = TelegramBadgeColors.Blue,
+                modifier = Modifier.weight(1f),
+            )
+            ResourceStatCell(
+                label = stringResource(R.string.resource_stat_local),
+                value = localCount.toString(),
+                accent = TelegramBadgeColors.Orange,
+                modifier = Modifier.weight(1f),
+            )
+            ResourceStatCell(
+                label = stringResource(R.string.resource_stat_nodes),
+                value = totalNodes.toString(),
+                accent = TelegramBadgeColors.Green,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (subscriptionCount > 0) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.primary.copy(alpha = if (busy) 0.06f else 0.12f))
+                        .clickable(enabled = !busy, onClick = onUpdateAll)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = if (busy) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.subscription_update_all),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (busy) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colorScheme.secondaryContainer)
+                    .clickable(onClick = onAdd)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.resource_add_action),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceStatCell(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = accent,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 private fun CatalogGroupCard(
     group: CatalogGroupSummary,
     busy: Boolean,
@@ -290,6 +468,13 @@ private fun CatalogGroupCard(
     val used = (usage?.upload ?: 0L) + (usage?.download ?: 0L)
     val total = usage?.total ?: 0L
     val updatedAt = group.lastSuccessAt.ifBlank { group.updatedAt }
+    val usageFraction = if (isSubscription && total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+    val progressColor = when {
+        usageFraction == null -> colorScheme.primary
+        usageFraction >= 0.95f -> TelegramBadgeColors.Red
+        usageFraction >= 0.80f -> TelegramBadgeColors.Orange
+        else -> TelegramBadgeColors.Blue
+    }
 
     AppContentCard(
         modifier = Modifier
@@ -299,79 +484,145 @@ private fun CatalogGroupCard(
         onClick = onEdit
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = group.name,
-                modifier = Modifier.weight(1f),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            TelegramIconBadge(
+                imageVector = if (isSubscription) Icons.Rounded.RssFeed else Icons.Rounded.FolderSpecial,
+                backgroundColor = if (isSubscription) TelegramBadgeColors.Blue else TelegramBadgeColors.Orange,
+                size = 36.dp,
+                iconSize = 20.dp,
             )
-
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (!isSubscription) {
-                        stringResource(R.string.subscription_node_count, group.nodeCount)
-                    } else if (total > 0) {
-                        stringResource(
-                            R.string.subscription_usage,
-                            formatBytes(used),
-                            formatBytes(total)
-                        )
-                    } else {
-                        stringResource(R.string.subscription_no_usage)
-                    },
-                    modifier = Modifier.padding(top = 2.dp),
-                    fontSize = 12.sp,
-                    color = colorScheme.onSurfaceVariantSummary
+                    text = group.name,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (updatedAt.isNotBlank()) {
-                        stringResource(
-                            R.string.subscription_updated_at,
-                            stringResource(
-                                if (isSubscription) {
-                                    R.string.subscription_updated_label
-                                } else {
-                                    R.string.local_config_modified_label
-                                }
-                            ),
-                            formatDate(updatedAt)
-                        )
-                    } else {
-                        stringResource(
-                            if (isSubscription) {
-                                R.string.subscription_not_updated
-                            } else {
-                                R.string.local_config_modified_at
-                            }
-                        )
-                    },
-                    modifier = Modifier.padding(top = 2.dp),
+                    text = stringResource(
+                        if (isSubscription) R.string.resource_type_subscription
+                        else R.string.resource_type_local
+                    ),
                     fontSize = 12.sp,
-                    color = colorScheme.onSurfaceVariantSummary
+                    color = colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        (if (isSubscription) TelegramBadgeColors.Blue else TelegramBadgeColors.Orange)
+                            .copy(alpha = 0.13f)
+                    )
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.subscription_node_count, group.nodeCount),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSubscription) TelegramBadgeColors.Blue else TelegramBadgeColors.Orange,
+                )
+            }
+        }
+
+        if (usageFraction != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.subscription_usage,
+                        formatBytes(used),
+                        formatBytes(total),
+                    ),
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = "${(usageFraction * 100).toInt()}%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    color = progressColor,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colorScheme.secondaryContainer),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(usageFraction.coerceAtLeast(0.02f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(progressColor),
+                )
+            }
+        } else if (isSubscription) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.subscription_no_usage),
+                fontSize = 12.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (updatedAt.isNotBlank()) {
+                    stringResource(
+                        R.string.subscription_updated_at,
+                        stringResource(
+                            if (isSubscription) {
+                                R.string.subscription_updated_label
+                            } else {
+                                R.string.local_config_modified_label
+                            }
+                        ),
+                        formatDate(updatedAt)
+                    )
+                } else {
+                    stringResource(
+                        if (isSubscription) {
+                            R.string.subscription_not_updated
+                        } else {
+                            R.string.local_config_modified_at
+                        }
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                fontSize = 12.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
 
             Spacer(Modifier.width(8.dp))
 
             IconButton(
                 onClick = onEdit,
-                minHeight = 35.dp,
-                minWidth = 35.dp,
+                minHeight = 34.dp,
+                minWidth = 34.dp,
                 backgroundColor = colorScheme.secondaryContainer
             ) {
                 Icon(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     imageVector = MiuixIcons.Symbol.More.toImageVector(),
                     contentDescription = stringResource(
                         if (isSubscription) R.string.subscription_details
@@ -385,30 +636,30 @@ private fun CatalogGroupCard(
                 IconButton(
                     onClick = onUpdate,
                     enabled = !busy,
-                    minHeight = 35.dp,
-                    minWidth = 35.dp,
-                    backgroundColor = colorScheme.secondaryContainer
+                    minHeight = 34.dp,
+                    minWidth = 34.dp,
+                    backgroundColor = TelegramBadgeColors.Blue.copy(alpha = 0.14f)
                 ) {
                     Icon(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                         contentDescription = stringResource(R.string.common_update),
-                        tint = colorScheme.onSurfaceVariantSummary
+                        tint = TelegramBadgeColors.Blue
                     )
                 }
                 Spacer(Modifier.width(8.dp))
                 IconButton(
                     onClick = { showDeleteDialog = true },
                     enabled = !busy,
-                    minHeight = 35.dp,
-                    minWidth = 35.dp,
-                    backgroundColor = colorScheme.secondaryContainer
+                    minHeight = 34.dp,
+                    minWidth = 34.dp,
+                    backgroundColor = TelegramBadgeColors.Red.copy(alpha = 0.12f)
                 ) {
                     Icon(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                         contentDescription = stringResource(R.string.common_delete),
-                        tint = colorScheme.onSurfaceVariantSummary
+                        tint = TelegramBadgeColors.Red
                     )
                 }
             }
