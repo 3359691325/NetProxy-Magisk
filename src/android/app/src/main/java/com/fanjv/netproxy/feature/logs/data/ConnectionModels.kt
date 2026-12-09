@@ -17,6 +17,7 @@ internal data class ConnectionsSnapshotDto(
 @Serializable
 internal data class ConnectionItemDto(
     val id: String = "",
+    val active: Boolean = true,
     val upload: Long = 0L,
     val download: Long = 0L,
     val start: String = "",
@@ -35,8 +36,9 @@ internal data class ConnectionMetadataDto(
     @SerialName("source_port") val sourcePort: String = "",
     @SerialName("destination_port") val destinationPort: String = "",
     val host: String = "",
+    @SerialName("sniff_host") val sniffHost: String = "",
     @SerialName("dns_mode") val dnsMode: String = "",
-    val uid: Int = 0,
+    val uid: Int = -1,
     val process: String = "",
     @SerialName("process_path") val processPath: String = "",
 )
@@ -71,6 +73,7 @@ internal data class NetworkConnectionItem(
     val uploadSpeedBps: Long,
     val downloadSpeedBps: Long,
     val startTime: String,
+    val active: Boolean = true,
 )
 
 @Immutable
@@ -125,6 +128,18 @@ internal object ConnectionFormatters {
     }
 
     fun isValidPackageName(value: String): Boolean = packageNameRegex.matches(value.trim())
+
+    fun extractPackageName(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val candidate = if (trimmed.endsWith(")")) {
+            val idx = trimmed.lastIndexOf(" (")
+            if (idx > 0) trimmed.substring(0, idx).trim() else trimmed
+        } else {
+            trimmed
+        }
+        return if (isValidPackageName(candidate)) candidate else ""
+    }
 
     fun extractDomainSuffix(host: String): String? {
         val clean = host.trim().trimEnd('.').lowercase(Locale.ROOT)

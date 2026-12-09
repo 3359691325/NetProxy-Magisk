@@ -483,7 +483,7 @@ internal fun LogsScreen(
     }
     ConnectionDetailDialog(
         item = if (detailConnectionId != null) liveDetailItem ?: detailConnectionFallback else null,
-        isClosed = detailConnectionId != null && liveDetailItem == null,
+        isClosed = detailConnectionId != null && (liveDetailItem == null || !liveDetailItem.active),
         onDismiss = {
             detailConnectionId = null
             detailConnectionFallback = null

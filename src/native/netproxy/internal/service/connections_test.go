@@ -16,7 +16,7 @@ func TestReadConnections_StoppedReturnsNotRunning(t *testing.T) {
 	if err := os.WriteFile(stateFile, []byte(`{"state":"stopped"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := ReadConnections(context.Background(), Options{StateFile: stateFile}, filepath.Join(dir, "config.json"))
+	snapshot, err := ReadConnections(context.Background(), Options{StateFile: stateFile}, filepath.Join(dir, "config.json"), "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestReadConnections_StoppedReturnsNotRunning(t *testing.T) {
 	}
 }
 
-func TestReadConnections_ParsesClashPayload(t *testing.T) {
+func TestReadConnections_ParsesClashPayloadAndProcessPath(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/connections" {
 			http.NotFound(w, r)
@@ -53,16 +53,29 @@ func TestReadConnections_ParsesClashPayload(t *testing.T) {
 					"rulePayload": "",
 					"metadata": {
 						"network": "tcp",
-						"type": "TProxy/tproxy-in",
+						"type": "ebpf/netproxy-in",
 						"sourceIP": "127.0.0.1",
 						"destinationIP": "142.250.190.78",
 						"sourcePort": "52000",
 						"destinationPort": "443",
-						"host": "www.google.com",
+						"host": "",
+						"sniffHost": "www.google.com",
 						"dnsMode": "normal",
-						"uid": 10234,
-						"process": "com.android.chrome",
-						"processPath": "com.android.chrome"
+						"processPath": "com.android.chrome (10234)"
+					}
+				},
+				{
+					"id": "conn-2",
+					"upload": 100,
+					"download": 200,
+					"start": "2026-12-09T04:14:22Z",
+					"chains": ["yihao-y1rmcb88", "Proxy"],
+					"rule": "final",
+					"metadata": {
+						"network": "tcp",
+						"destinationIP": "1.1.1.1",
+						"destinationPort": "443",
+						"processPath": ""
 					}
 				}
 			]
@@ -85,24 +98,62 @@ func TestReadConnections_ParsesClashPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	snapshot, err := ReadConnections(context.Background(), Options{StateFile: stateFile}, runtimeConfig)
+	coreLog := filepath.Join(dir, "sing-box.log")
+	logContent := `+0800 2026-12-09 12:00:01 INFO [1001 2ms] router: found package name: com.tencent.mm
++0800 2026-12-09 12:00:01 INFO [1001 5ms] outbound/direct[direct]: outbound connection to szshort.weixin.qq.com:443
++0800 2026-12-09 12:00:02 INFO [1002 1ms] router: found package name: com.example.ads
++0800 2026-12-09 12:00:02 INFO [1002 2ms] outbound/block[block]: blocked connection to ads.example.com:443
+`
+	if err := os.WriteFile(coreLog, []byte(logContent), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	snapshot, err := ReadConnections(context.Background(), Options{StateFile: stateFile}, runtimeConfig, coreLog)
 	if err != nil {
 		t.Fatalf("ReadConnections failed: %v", err)
 	}
 	if !snapshot.Running {
 		t.Fatalf("expected Running=true")
 	}
-	if snapshot.DownloadTotal != 98765 || snapshot.UploadTotal != 12345 {
-		t.Fatalf("unexpected totals: %+v", snapshot)
+	if len(snapshot.Connections) != 4 {
+		t.Fatalf("expected 4 connections (2 live + 2 log), got %d", len(snapshot.Connections))
 	}
-	if len(snapshot.Connections) != 1 {
-		t.Fatalf("expected 1 connection, got %d", len(snapshot.Connections))
+	c1 := snapshot.Connections[0]
+	if !c1.Active || c1.Metadata.Host != "www.google.com" || c1.Metadata.ProcessPath != "com.android.chrome" || c1.Metadata.UID != 10234 {
+		t.Fatalf("unexpected c1: %+v", c1)
 	}
-	conn := snapshot.Connections[0]
-	if conn.ID != "conn-1" || conn.Metadata.Host != "www.google.com" || conn.Metadata.UID != 10234 {
-		t.Fatalf("unexpected connection item: %+v", conn)
+	c2 := snapshot.Connections[1]
+	if c2.Metadata.UID != -1 {
+		t.Fatalf("expected unknown UID to be -1, got %d", c2.Metadata.UID)
 	}
-	if len(conn.Chains) != 2 || conn.Chains[0] != "yihao-y1rmcb88" || conn.Chains[1] != "Proxy" {
-		t.Fatalf("unexpected chains: %+v", conn.Chains)
+	// Recent log entries (newest first: block then direct)
+	cBlock := snapshot.Connections[2]
+	if cBlock.Active || len(cBlock.Chains) != 1 || cBlock.Chains[0] != "block" || cBlock.Metadata.ProcessPath != "com.example.ads" || cBlock.Metadata.Host != "ads.example.com" {
+		t.Fatalf("unexpected block log item: %+v", cBlock)
+	}
+	cDirect := snapshot.Connections[3]
+	if cDirect.Active || len(cDirect.Chains) != 1 || cDirect.Chains[0] != "direct" || cDirect.Metadata.ProcessPath != "com.tencent.mm" || cDirect.Metadata.Host != "szshort.weixin.qq.com" {
+		t.Fatalf("unexpected direct log item: %+v", cDirect)
+	}
+}
+
+func TestParseClashProcessPath(t *testing.T) {
+	cases := []struct {
+		raw      string
+		wantPath string
+		wantUID  int
+	}{
+		{"", "", -1},
+		{"com.tencent.mm (10234)", "com.tencent.mm", 10234},
+		{"com.tencent.mm (u0_a234)", "com.tencent.mm", 10234},
+		{"/data/adb/modules/netproxy/bin/netproxyctl (root)", "/data/adb/modules/netproxy/bin/netproxyctl", 0},
+		{"10512", "", 10512},
+		{"com.android.chrome", "com.android.chrome", -1},
+	}
+	for _, tc := range cases {
+		gotPath, gotUID := parseClashProcessPath(tc.raw)
+		if gotPath != tc.wantPath || gotUID != tc.wantUID {
+			t.Fatalf("parseClashProcessPath(%q) = (%q, %d), want (%q, %d)", tc.raw, gotPath, gotUID, tc.wantPath, tc.wantUID)
+		}
 	}
 }

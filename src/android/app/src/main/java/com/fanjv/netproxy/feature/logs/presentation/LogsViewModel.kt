@@ -93,14 +93,18 @@ internal class LogsViewModel(
 
             val items = withContext(Dispatchers.Default) {
                 snapshot.connections.map { dto ->
-                    val prev = previousSamples[dto.id]
-                    val (upBps, downBps) = computeSpeedBps(prev, dto.upload, dto.download, nowMs)
-                    nextSamples[dto.id] = ConnectionSample(dto.upload, dto.download, nowMs)
+                    val (upBps, downBps) = if (dto.active) {
+                        val prev = previousSamples[dto.id]
+                        nextSamples[dto.id] = ConnectionSample(dto.upload, dto.download, nowMs)
+                        computeSpeedBps(prev, dto.upload, dto.download, nowMs)
+                    } else {
+                        0L to 0L
+                    }
 
                     val meta = dto.metadata
                     val resolvedApp = resolveAppInfo(meta.processPath, meta.process, meta.uid)
                     val route = ConnectionFormatters.classifyRoute(dto.chains, dto.rule)
-                    val host = meta.host.trim()
+                    val host = meta.host.trim().ifEmpty { meta.sniffHost.trim() }
                     val destIp = meta.destinationIp.trim()
                     val destPort = meta.destinationPort.trim()
                     val targetHost = host.ifEmpty { destIp }
@@ -137,9 +141,11 @@ internal class LogsViewModel(
                         uploadSpeedBps = upBps,
                         downloadSpeedBps = downBps,
                         startTime = dto.start,
+                        active = dto.active,
                     )
                 }.sortedWith(
-                    compareByDescending<NetworkConnectionItem> { it.uploadSpeedBps + it.downloadSpeedBps }
+                    compareByDescending<NetworkConnectionItem> { it.active }
+                        .thenByDescending { it.uploadSpeedBps + it.downloadSpeedBps }
                         .thenByDescending { it.uploadBytes + it.downloadBytes }
                         .thenByDescending { it.startTime }
                 )
@@ -259,6 +265,9 @@ internal class LogsViewModel(
                 appByPackage = byPkg
                 appByUid = byUid
                 appByAppId = byAppId
+                if (byPkg.isEmpty()) {
+                    appsLoaded = false
+                }
             }
         }.onFailure { error ->
             if (error is CancellationException) throw error
@@ -267,11 +276,8 @@ internal class LogsViewModel(
     }
 
     private fun resolveAppInfo(processPath: String, process: String, uid: Int): Triple<String, String, String> {
-        val candidatePkg = when {
-            ConnectionFormatters.isValidPackageName(processPath) -> processPath.trim()
-            ConnectionFormatters.isValidPackageName(process) -> process.trim()
-            else -> ""
-        }
+        val candidatePkg = ConnectionFormatters.extractPackageName(processPath)
+            .ifEmpty { ConnectionFormatters.extractPackageName(process) }
         val app = (if (candidatePkg.isNotEmpty()) appByPackage[candidatePkg] else null)
             ?: (if (uid > 0) appByUid[uid] ?: appByAppId[uid % 100_000] else null)
 
@@ -282,10 +288,10 @@ internal class LogsViewModel(
         if (candidatePkg.isNotEmpty()) {
             return Triple(candidatePkg, candidatePkg, "")
         }
-        val wellKnown = ConnectionFormatters.wellKnownUidLabel(uid)
+        val wellKnown = if (uid >= 0) ConnectionFormatters.wellKnownUidLabel(uid) else null
         if (wellKnown != null) {
             val sub = processPath.ifBlank { process }
-            return Triple(wellKnown, if (ConnectionFormatters.isValidPackageName(sub)) sub else "", "")
+            return Triple(wellKnown, ConnectionFormatters.extractPackageName(sub), "")
         }
         val rawProcess = processPath.ifBlank { process }.trim()
         if (rawProcess.isNotEmpty()) {

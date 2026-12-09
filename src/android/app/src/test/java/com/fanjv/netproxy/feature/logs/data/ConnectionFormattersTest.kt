@@ -83,4 +83,14 @@ class ConnectionFormattersTest {
         assertEquals("2.0 KB/s", ConnectionFormatters.formatSpeed(2048L))
         assertEquals("1.50 MB/s", ConnectionFormatters.formatSpeed((1.5 * 1024 * 1024).toLong()))
     }
+
+    @Test
+    fun extractPackageNameParsesSingBoxProcessPathSuffix() {
+        assertEquals("com.tencent.mm", ConnectionFormatters.extractPackageName("com.tencent.mm (u0_a234)"))
+        assertEquals("com.android.chrome", ConnectionFormatters.extractPackageName("com.android.chrome (10234)"))
+        assertEquals("org.telegram.messenger", ConnectionFormatters.extractPackageName("org.telegram.messenger"))
+        assertEquals("", ConnectionFormatters.extractPackageName("/data/adb/modules/netproxy/bin/netproxyctl (root)"))
+        assertEquals(null, ConnectionFormatters.wellKnownUidLabel(-1))
+        assertEquals("root", ConnectionFormatters.wellKnownUidLabel(0))
+    }
 }

@@ -746,6 +746,7 @@
     <string name="connections_route_node">节点</string>
     <string name="connections_route_block">拦截</string>
     <string name="connections_detail_title">连接网速与详情</string>
+    <string name="connections_badge_recent">近期</string>
     <string name="connections_detail_closed">连接已关闭</string>
     <string name="connections_upload_speed">上行速度</string>
     <string name="connections_download_speed">下行速度</string>

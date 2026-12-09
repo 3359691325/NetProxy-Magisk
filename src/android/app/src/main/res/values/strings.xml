@@ -716,6 +716,7 @@
     <string name="connections_route_node">Node</string>
     <string name="connections_route_block">Block</string>
     <string name="connections_detail_title">Connection Speed &amp; Details</string>
+    <string name="connections_badge_recent">Recent</string>
     <string name="connections_detail_closed">Closed</string>
     <string name="connections_upload_speed">Upload speed</string>
     <string name="connections_download_speed">Download speed</string>

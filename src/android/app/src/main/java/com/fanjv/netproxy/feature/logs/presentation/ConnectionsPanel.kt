@@ -84,8 +84,9 @@ internal fun ConnectionsSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val activeCount = remember(content.items) { content.items.count { it.active } }
                 Text(
-                    text = stringResource(R.string.connections_count, content.items.size),
+                    text = stringResource(R.string.connections_count, activeCount),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
@@ -117,6 +118,21 @@ internal fun ConnectionsSummaryCard(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
 
+            val counts = remember(content.items) {
+                var node = 0
+                var direct = 0
+                var block = 0
+                for (item in content.items) {
+                    when (item.routeKind) {
+                        ConnectionRouteKind.NODE -> node++
+                        ConnectionRouteKind.DIRECT -> direct++
+                        ConnectionRouteKind.BLOCK -> block++
+                        ConnectionRouteKind.DEFAULT -> Unit
+                    }
+                }
+                Triple(node, direct, block)
+            }
+            fun chipLabel(base: String, count: Int): String = if (count > 0) "$base ($count)" else base
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,22 +140,22 @@ internal fun ConnectionsSummaryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ConnectionFilterChip(
-                    label = stringResource(R.string.connections_filter_all),
+                    label = chipLabel(stringResource(R.string.connections_filter_all), content.items.size),
                     selected = filter == ConnectionFilter.ALL,
                     onClick = { onSelectFilter(ConnectionFilter.ALL) },
                 )
                 ConnectionFilterChip(
-                    label = stringResource(R.string.connections_filter_node),
+                    label = chipLabel(stringResource(R.string.connections_filter_node), counts.first),
                     selected = filter == ConnectionFilter.NODE,
                     onClick = { onSelectFilter(ConnectionFilter.NODE) },
                 )
                 ConnectionFilterChip(
-                    label = stringResource(R.string.connections_filter_direct),
+                    label = chipLabel(stringResource(R.string.connections_filter_direct), counts.second),
                     selected = filter == ConnectionFilter.DIRECT,
                     onClick = { onSelectFilter(ConnectionFilter.DIRECT) },
                 )
                 ConnectionFilterChip(
-                    label = stringResource(R.string.connections_filter_block),
+                    label = chipLabel(stringResource(R.string.connections_filter_block), counts.third),
                     selected = filter == ConnectionFilter.BLOCK,
                     onClick = { onSelectFilter(ConnectionFilter.BLOCK) },
                 )
@@ -240,10 +256,21 @@ internal fun NetworkConnectionCard(
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                ConnectionBadge(
-                    text = item.network,
-                    tone = ConnectionBadgeTone.NEUTRAL,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!item.active) {
+                        ConnectionBadge(
+                            text = stringResource(R.string.connections_badge_recent),
+                            tone = ConnectionBadgeTone.WARNING,
+                        )
+                    }
+                    ConnectionBadge(
+                        text = item.network,
+                        tone = ConnectionBadgeTone.NEUTRAL,
+                    )
+                }
             }
 
             Text(
@@ -287,10 +314,11 @@ internal fun NetworkConnectionCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 val liveTotalSpeed = item.uploadSpeedBps + item.downloadSpeedBps
-                val trafficText = if (liveTotalSpeed > 0L) {
-                    "↓${ConnectionFormatters.formatSpeed(item.downloadSpeedBps)}"
-                } else {
-                    ConnectionFormatters.formatBytes(item.uploadBytes + item.downloadBytes)
+                val totalBytes = item.uploadBytes + item.downloadBytes
+                val trafficText = when {
+                    liveTotalSpeed > 0L -> "↓${ConnectionFormatters.formatSpeed(item.downloadSpeedBps)}"
+                    !item.active && totalBytes == 0L -> item.startTime.substringAfter('T', item.startTime.substringAfter(' ', "")).take(8).ifEmpty { "-" }
+                    else -> ConnectionFormatters.formatBytes(totalBytes)
                 }
                 Text(
                     text = trafficText,
