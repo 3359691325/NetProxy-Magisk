@@ -11,14 +11,20 @@ import (
 	"github.com/sagernet/netlink"
 )
 
-// readActiveNetworkInterface 按 Android policy routing 选择实际默认出口。
+// readActiveNetworkInterface 按 Android policy routing 选择实际默认出口名称。
 func readActiveNetworkInterface(ctx context.Context) (string, error) {
+	name, _, err := readActiveNetworkLink(ctx)
+	return name, err
+}
+
+// readActiveNetworkLink 按 Android policy routing 选择实际默认出口名称与网卡索引。
+func readActiveNetworkLink(ctx context.Context) (string, int, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	handle, err := netlink.NewHandle()
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer handle.Delete()
 	timeout := networkCommandTimeout
@@ -26,19 +32,19 @@ func readActiveNetworkInterface(ctx context.Context) (string, error) {
 		timeout = min(timeout, time.Until(deadline))
 	}
 	if err := handle.SetSocketTimeout(timeout); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	rules, err := handle.RuleList(netlink.FAMILY_ALL)
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return "", 0, ctx.Err()
 	}
 	if err != nil {
-		return "", networkUnavailable("读取 Android 路由规则失败: %v", err)
+		return "", 0, networkUnavailable("读取 Android 路由规则失败: %v", err)
 	}
 	sort.SliceStable(rules, func(i, j int) bool { return rules[i].Priority < rules[j].Priority })
 	for _, rule := range rules {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", 0, ctx.Err()
 		}
 		if rule.Mask != 0xFFFF || rule.Mark != 0 || rule.Table <= 0 {
 			continue
@@ -49,21 +55,21 @@ func readActiveNetworkInterface(ctx context.Context) (string, error) {
 			netlink.RT_FILTER_TABLE,
 		)
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", 0, ctx.Err()
 		}
 		if err != nil {
-			return "", networkUnavailable("读取 Android 默认路由失败: %v", err)
+			return "", 0, networkUnavailable("读取 Android 默认路由失败: %v", err)
 		}
 		for _, route := range routes {
 			if ctx.Err() != nil {
-				return "", ctx.Err()
+				return "", 0, ctx.Err()
 			}
 			if route.LinkIndex <= 0 || route.Dst != nil && !isDefaultRoute(route.Dst) {
 				continue
 			}
 			link, linkErr := handle.LinkByIndex(route.LinkIndex)
 			if ctx.Err() != nil {
-				return "", ctx.Err()
+				return "", 0, ctx.Err()
 			}
 			if linkErr != nil {
 				continue
@@ -72,10 +78,14 @@ func readActiveNetworkInterface(ctx context.Context) (string, error) {
 			if attributes == nil || attributes.Name == "" || attributes.Flags&net.FlagUp == 0 || link.Type() == "tun" || attributes.Name == "lo" {
 				continue
 			}
-			return attributes.Name, nil
+			index := attributes.Index
+			if index <= 0 {
+				index = route.LinkIndex
+			}
+			return attributes.Name, index, nil
 		}
 	}
-	return "", networkUnavailable("默认路由表中没有可用网络接口")
+	return "", 0, networkUnavailable("默认路由表中没有可用网络接口")
 }
 
 func isDefaultRoute(destination *net.IPNet) bool {

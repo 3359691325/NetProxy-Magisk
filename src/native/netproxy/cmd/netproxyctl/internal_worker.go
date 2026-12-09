@@ -271,5 +271,8 @@ func configureWorkerCallbacks(options *worker.Options, moduleDir, catalogRoot, m
 		_, err := moduleapp.EvaluateNetwork(ctx, moduleOptions, networkType, ssid)
 		return err
 	}
+	options.EBPFRecover = func(ctx context.Context, reason string) error {
+		return moduleapp.RecoverEBPFOnNetworkChange(ctx, moduleOptions, reason)
+	}
 	return moduleOptions
 }

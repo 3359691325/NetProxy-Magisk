@@ -79,6 +79,8 @@ type Options struct {
 	SyncCatalog             func(context.Context, string, bool) (string, bool, error)
 	GuardProviderCommit     func(string, provider.Document) (func(), error)
 	NetworkEvaluate         func(context.Context, string, string) error
+	EBPFRecover             func(context.Context, string) error
+	EBPFRecoverCooldown     time.Duration
 	NetworkEventSource      NetworkEventSource
 	NetworkStateReader      NetworkStateReader
 	NetworkDebounceInterval time.Duration
@@ -152,6 +154,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	}
 
 	networkWatchEnabled := false
+	wifiWatchEnabled := false
 	var networkDone chan struct{}
 	var cancelNetwork context.CancelFunc
 	defer func() {
@@ -172,17 +175,19 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	retries := make(map[string]subscriptionRetry)
 	for {
 		var configErr error
-		watch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
-		if watch && options.ModuleConfig != "" {
+		wifiWatch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
+		if wifiWatch && options.ModuleConfig != "" {
 			module, err := moduleconfig.LoadModule(options.ModuleConfig)
 			if err != nil {
 				configErr = err
-				watch = false
+				wifiWatch = false
 			} else {
-				watch = module.WiFi.Enabled
+				wifiWatch = module.WiFi.Enabled
 			}
 		}
-		if networkWatchEnabled != watch {
+		ebpfWatch := options.NetworkWatchEnabled && options.EBPFRecover != nil
+		watch := wifiWatch || ebpfWatch
+		if networkWatchEnabled != watch || wifiWatchEnabled != wifiWatch {
 			if cancelNetwork != nil {
 				cancelNetwork()
 				<-networkDone
@@ -194,9 +199,14 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 				cancelNetwork = cancel
 				networkDone = make(chan struct{})
 				done := networkDone
-				go func() { defer cancel(); defer close(done); runNetworkWatcher(networkContext, options, logger) }()
+				watchOptions := options
+				if !wifiWatch {
+					watchOptions.NetworkEvaluate = nil
+				}
+				go func() { defer cancel(); defer close(done); runNetworkWatcher(networkContext, watchOptions, logger) }()
 			}
 			networkWatchEnabled = watch
+			wifiWatchEnabled = wifiWatch
 		}
 		now := options.Now()
 		err := configErr

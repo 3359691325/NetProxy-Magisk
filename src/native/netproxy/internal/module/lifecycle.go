@@ -695,3 +695,21 @@ func cleanupRuntimeFiles(options Options) error {
 func logService(options Options, level, event, result, format string, args ...any) {
 	logEvent(options, level, "service", event, result, format, args...)
 }
+
+// RecoverEBPFOnNetworkChange 在默认网卡中断恢复、切换或索引重建后，自动重启运行中的 eBPF sing-box 以恢复 cgroup 接管。
+func RecoverEBPFOnNetworkChange(ctx context.Context, options Options, reason string) error {
+	state, err := ReadServiceState(options.StateFile)
+	if err != nil || state.State != "ready" || state.ActiveBackend != "ebpf" || state.PID <= 0 {
+		return nil
+	}
+	if service.FindProcess(options.SingBoxPath, int(state.PID)) != int(state.PID) {
+		return nil
+	}
+	logService(options, "INFO", "ebpf.recover", "started", "检测到网络接口变化 (%s)，自动重启 sing-box 恢复 eBPF 接管", reason)
+	if _, err := ManageService(ctx, options, "restart"); err != nil {
+		logService(options, "ERROR", "ebpf.recover", "failed", "自动重启 sing-box 恢复 eBPF 接管失败 (%s): %v", reason, err)
+		return err
+	}
+	logService(options, "INFO", "ebpf.recover", "success", "eBPF 接管自动恢复完成 (%s)", reason)
+	return nil
+}
