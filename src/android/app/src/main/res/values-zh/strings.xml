@@ -787,7 +787,7 @@
     <string name="connections_field_completed_time">完成时间</string>
     <string name="connections_field_ip_location">IP 属地</string>
 
-    <string name="policy_current_selected">当前：%1$s · %2$d 个节点</string>
+    <string name="policy_current_selected">当前：%1$s</string>
     <string name="policy_quick_test">测速</string>
     <string name="policy_type_fallback">故障转移</string>
     <string name="policy_type_selector">手动选择</string>
