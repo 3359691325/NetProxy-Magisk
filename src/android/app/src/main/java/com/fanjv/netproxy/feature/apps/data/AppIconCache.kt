@@ -35,7 +35,7 @@ object AppIconCache {
 
     internal suspend fun loadMissing(keys: Collection<String>, repository: AppPackageRepository) = coroutineScope {
         val expectedGeneration = generation
-        val slots = Semaphore(4)
+        val slots = Semaphore(8)
         keys.distinct().filter { it.isNotEmpty() && cachedIcon(it) == null }.map { key ->
             async {
                 slots.withPermit {

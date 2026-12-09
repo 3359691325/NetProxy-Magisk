@@ -38,7 +38,7 @@ internal class AppContainer(context: Context) {
     val logRepository = LogRepository(apiClient, appContext)
     val moduleEnvironment = AndroidModuleEnvironment(appContext, apiClient)
     val nodeImportStore = NodeImportStore(appContext)
-    val appPackageRepository = AppPackageRepository(apiClient)
+    val appPackageRepository = AppPackageRepository(apiClient, appContext.cacheDir).also { it.warmup() }
     val themeManager = ThemeManager(
         appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
     )

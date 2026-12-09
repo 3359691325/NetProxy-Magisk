@@ -57,6 +57,7 @@ internal class LogsViewModel(
     private var appsLoadJob: Job? = null
 
     init {
+        seedAppsFromCache()
         preloadApps()
     }
 
@@ -249,31 +250,47 @@ internal class LogsViewModel(
         }
     }
 
+    private var freshAppsLoaded: Boolean = false
+
+    private fun seedAppsFromCache() {
+        val repo = appPackageRepository ?: return
+        val cached = repo.cachedSnapshotOrNull() ?: return
+        val maps = indexApps(cached.users)
+        if (maps.first.isNotEmpty()) {
+            appByPackage = maps.first
+            appByUid = maps.second
+            appByAppId = maps.third
+        }
+    }
+
+    private fun indexApps(users: List<com.fanjv.netproxy.feature.apps.data.AndroidUserApps>): Triple<Map<String, AndroidApp>, Map<Int, AndroidApp>, Map<Int, AndroidApp>> {
+        val byPkg = HashMap<String, AndroidApp>()
+        val byUid = HashMap<Int, AndroidApp>()
+        val byAppId = HashMap<Int, AndroidApp>()
+        for (user in users.sortedBy { it.id }) {
+            for (app in user.apps) {
+                byPkg.putIfAbsent(app.packageName, app)
+                byUid.putIfAbsent(app.uid, app)
+                byAppId.putIfAbsent(app.uid % 100_000, app)
+            }
+        }
+        return Triple(byPkg, byUid, byAppId)
+    }
+
     private fun preloadApps() {
         val repo = appPackageRepository ?: return
-        if (appByPackage.isNotEmpty()) return
+        if (freshAppsLoaded) return
         if (appsLoadJob?.isActive == true) return
         appsLoadJob = viewModelScope.launch {
             runCatching {
                 val snapshot = repo.snapshot()
-                val maps = withContext(Dispatchers.Default) {
-                    val byPkg = HashMap<String, AndroidApp>()
-                    val byUid = HashMap<Int, AndroidApp>()
-                    val byAppId = HashMap<Int, AndroidApp>()
-                    for (user in snapshot.users.sortedBy { it.id }) {
-                        for (app in user.apps) {
-                            byPkg.putIfAbsent(app.packageName, app)
-                            byUid.putIfAbsent(app.uid, app)
-                            byAppId.putIfAbsent(app.uid % 100_000, app)
-                        }
-                    }
-                    Triple(byPkg, byUid, byAppId)
-                }
+                val maps = withContext(Dispatchers.Default) { indexApps(snapshot.users) }
                 currentCoroutineContext().ensureActive()
                 appByPackage = maps.first
                 appByUid = maps.second
                 appByAppId = maps.third
                 if (maps.first.isNotEmpty()) {
+                    freshAppsLoaded = true
                     enrichDisplayedConnections(repo)
                 }
             }.onFailure { error ->

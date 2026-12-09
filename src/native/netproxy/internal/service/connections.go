@@ -99,6 +99,9 @@ func ReadConnections(ctx context.Context, options Options, runtimeConfig string,
 	if err != nil {
 		return ConnectionsSnapshot{}, err
 	}
+	if kernelDirect := readKernelDirectConnections(state.PID, snapshot.Connections); len(kernelDirect) > 0 {
+		snapshot.Connections = append(snapshot.Connections, kernelDirect...)
+	}
 	if coreLogPath != "" {
 		if recent := readRecentLogConnections(coreLogPath, snapshot.Connections); len(recent) > 0 {
 			snapshot.Connections = append(snapshot.Connections, recent...)
