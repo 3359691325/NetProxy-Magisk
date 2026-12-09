@@ -157,6 +157,10 @@ func TestNodeLatency(ctx context.Context, options Options, target service.NodeLa
 	return service.TestNodeLatency(ctx, networkControlOptions(options), paths.RuntimeConfig(options.RuntimeDir), target)
 }
 
+func ReadConnections(ctx context.Context, options Options) (service.ConnectionsSnapshot, error) {
+	return service.ReadConnections(ctx, networkControlOptions(options), paths.RuntimeConfig(options.RuntimeDir))
+}
+
 func lockPolicyOperation(ctx context.Context, options Options) (func(), error) {
 	lock, err := waitLifecycleLock(ctx, options.StateFile)
 	if err != nil {

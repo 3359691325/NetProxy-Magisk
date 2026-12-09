@@ -72,6 +72,7 @@ func (s *Server) registerResources() {
 	s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)
 	s.route("DELETE /api/v1/logs", resourceReadTimeout, false, s.clearLogs)
+	s.route("GET /api/v1/connections", resourceReadTimeout, false, s.readConnections)
 	s.route("GET /api/v1/rules/remote", resourceReadTimeout, false, s.listRemoteRules)
 	s.route("POST /api/v1/rules/remote/update", resourceSubscriptionTimeout, true, s.updateRemoteRules)
 }
@@ -577,6 +578,14 @@ func (s *Server) readLogs(_ context.Context, r *http.Request) (contract.Result, 
 	}
 	data, err := module.ReadLog(s.options, kind, lines)
 	return contract.Success("logs.show", "日志内容", data), err
+}
+
+func (s *Server) readConnections(ctx context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
+	}
+	data, err := module.ReadConnections(ctx, s.options)
+	return contract.Success("connections.list", "实时网络连接列表", data), err
 }
 
 func (s *Server) clearLogs(_ context.Context, r *http.Request) (contract.Result, error) {

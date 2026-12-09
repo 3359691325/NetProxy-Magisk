@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.IOException
 
-/** 日志读取、清理和诊断包导出的模块数据入口。 */
+/** 日志读取、清理、实时连接查询和诊断包导出的模块数据入口。 */
 internal class LogRepository(
     private val client: ModuleApiClient,
     private val reportsDir: File
@@ -34,6 +34,9 @@ internal class LogRepository(
             }
         } }
     }
+
+    suspend fun readConnections(): ConnectionsSnapshotDto =
+        client.read("/connections")
 
     suspend fun clear(type: LogType) {
         client.delete("/logs", mapOf("kind" to type.commandName))

@@ -78,7 +78,11 @@ internal class NetProxyViewModelFactory(
                 container.inboundRepository
             )
 
-            LogsViewModel::class.java -> LogsViewModel(container.logRepository)
+            LogsViewModel::class.java -> LogsViewModel(
+                container.logRepository,
+                configRepository = container.configRepository,
+                appPackageRepository = container.appPackageRepository,
+            )
             ThemeViewModel::class.java -> ThemeViewModel(container.themeManager)
             else -> error("不支持的 ViewModel: ${modelClass.name}")
         } as T
