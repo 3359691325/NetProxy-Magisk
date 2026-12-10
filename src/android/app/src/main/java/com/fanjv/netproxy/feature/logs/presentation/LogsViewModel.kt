@@ -262,12 +262,26 @@ internal class LogsViewModel(
             completedHistory.clear()
             completedHistory.putAll(computed.third)
 
-            val (totalUpBps, totalDownBps) = computeSpeedBps(
+            val (coreUpBps, coreDownBps) = computeSpeedBps(
                 lastTotalSample,
                 snapshot.uploadTotal,
                 snapshot.downloadTotal,
                 nowMs,
             )
+            var directUpBps = 0L
+            var directDownBps = 0L
+            var directUploadBytes = 0L
+            var directDownloadBytes = 0L
+            for (item in items) {
+                if (item.active && item.id.startsWith("kernel:")) {
+                    directUpBps += item.uploadSpeedBps
+                    directDownBps += item.downloadSpeedBps
+                    directUploadBytes += item.uploadBytes
+                    directDownloadBytes += item.downloadBytes
+                }
+            }
+            val totalUpBps = coreUpBps + directUpBps
+            val totalDownBps = coreDownBps + directDownBps
             connectionSamples = nextSamples
             lastTotalSample = if (snapshot.running) {
                 ConnectionSample(snapshot.uploadTotal, snapshot.downloadTotal, nowMs)
@@ -293,8 +307,8 @@ internal class LogsViewModel(
                     connections = ConnectionsContent(
                         running = snapshot.running,
                         items = items,
-                        uploadTotal = snapshot.uploadTotal,
-                        downloadTotal = snapshot.downloadTotal,
+                        uploadTotal = snapshot.uploadTotal + directUploadBytes,
+                        downloadTotal = snapshot.downloadTotal + directDownloadBytes,
                         uploadSpeedTotalBps = totalUpBps,
                         downloadSpeedTotalBps = totalDownBps,
                         loading = false,

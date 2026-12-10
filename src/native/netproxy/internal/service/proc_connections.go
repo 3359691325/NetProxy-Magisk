@@ -20,7 +20,8 @@ func readKernelDirectConnections(singBoxPID int64, active []ConnectionItem) []Co
 	for inode := range collectProcessSocketInodes(int64(os.Getpid())) {
 		excluded[inode] = struct{}{}
 	}
-	return readProcNetDirectConnections("/proc/net", excluded, active)
+	traffic := collectKernelTrafficIndex()
+	return readProcNetDirectConnectionsWithTraffic("/proc/net", excluded, active, traffic)
 }
 
 func collectProcessSocketInodes(pid int64) map[string]struct{} {
@@ -49,6 +50,15 @@ func collectProcessSocketInodes(pid int64) map[string]struct{} {
 }
 
 func readProcNetDirectConnections(procNetDir string, excludedInodes map[string]struct{}, active []ConnectionItem) []ConnectionItem {
+	return readProcNetDirectConnectionsWithTraffic(procNetDir, excludedInodes, active, nil)
+}
+
+func readProcNetDirectConnectionsWithTraffic(
+	procNetDir string,
+	excludedInodes map[string]struct{},
+	active []ConnectionItem,
+	traffic *kernelTrafficIndex,
+) []ConnectionItem {
 	bySrcPortDest := make(map[string]struct{}, len(active))
 	byUIDDest := make(map[string]struct{}, len(active))
 	for _, item := range active {
@@ -65,7 +75,7 @@ func readProcNetDirectConnections(procNetDir string, excludedInodes map[string]s
 		}
 	}
 
-	seen := make(map[string]struct{})
+	seenIndex := make(map[string]int)
 	result := make([]ConnectionItem, 0, 32)
 	sources := []struct {
 		file  string
@@ -79,16 +89,12 @@ func readProcNetDirectConnections(procNetDir string, excludedInodes map[string]s
 	}
 
 	for _, src := range sources {
-		if len(result) >= maxKernelDirectConnections {
-			break
-		}
 		file, err := os.Open(filepath.Join(procNetDir, src.file))
 		if err != nil {
 			continue
 		}
-		entries := parseProcNetEntries(file, src.proto, src.isTCP, excludedInodes, bySrcPortDest, byUIDDest, seen, maxKernelDirectConnections-len(result))
+		parseProcNetEntries(file, src.proto, src.isTCP, excludedInodes, bySrcPortDest, byUIDDest, traffic, seenIndex, &result, maxKernelDirectConnections)
 		_ = file.Close()
-		result = append(result, entries...)
 	}
 	return result
 }
@@ -100,19 +106,20 @@ func parseProcNetEntries(
 	excludedInodes map[string]struct{},
 	bySrcPortDest map[string]struct{},
 	byUIDDest map[string]struct{},
-	seen map[string]struct{},
-	limit int,
-) []ConnectionItem {
-	if limit <= 0 {
-		return nil
+	traffic *kernelTrafficIndex,
+	seenIndex map[string]int,
+	result *[]ConnectionItem,
+	maxItems int,
+) {
+	if maxItems <= 0 {
+		return
 	}
-	var out []ConnectionItem
 	scanner := bufio.NewScanner(file)
 	// Skip header line
 	if !scanner.Scan() {
-		return nil
+		return
 	}
-	for scanner.Scan() && len(out) < limit {
+	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
 		if len(fields) < 10 {
 			continue
@@ -156,6 +163,7 @@ func parseProcNetEntries(
 			continue
 		}
 
+		localIPStr := localIP.String()
 		remIPStr := remIP.String()
 		remPortStr := strconv.Itoa(int(remPort))
 		localPortStr := strconv.Itoa(int(localPort))
@@ -169,21 +177,29 @@ func parseProcNetEntries(
 			}
 		}
 
+		stats := traffic.lookup(proto, inode, localIPStr, localPortStr, remIPStr, remPortStr)
 		dedupeKey := strconv.Itoa(uid) + "|" + proto + "|" + remIPStr + ":" + remPortStr
-		if _, dup := seen[dedupeKey]; dup {
+		if idx, dup := seenIndex[dedupeKey]; dup {
+			(*result)[idx].Upload += stats.Upload
+			(*result)[idx].Download += stats.Download
 			continue
 		}
-		seen[dedupeKey] = struct{}{}
+		if len(*result) >= maxItems {
+			continue
+		}
+		seenIndex[dedupeKey] = len(*result)
 
-		out = append(out, ConnectionItem{
-			ID:     "kernel:" + dedupeKey,
-			Active: true,
-			Chains: []string{"direct"},
-			Rule:   "内核直连",
+		*result = append(*result, ConnectionItem{
+			ID:       "kernel:" + dedupeKey,
+			Active:   true,
+			Upload:   stats.Upload,
+			Download: stats.Download,
+			Chains:   []string{"direct"},
+			Rule:     "内核直连",
 			Metadata: ConnectionMetadata{
 				Network:         proto,
 				Type:            "direct",
-				SourceIP:        localIP.String(),
+				SourceIP:        localIPStr,
 				DestinationIP:   remIPStr,
 				SourcePort:      localPortStr,
 				DestinationPort: remPortStr,
@@ -191,7 +207,6 @@ func parseProcNetEntries(
 			},
 		})
 	}
-	return out
 }
 
 func parseProcAddrPort(token string) (netip.Addr, uint16, bool) {

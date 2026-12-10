@@ -150,9 +150,12 @@ internal object ConnectionFormatters {
         return clockTimeFormatter.format(Instant.ofEpochMilli(epochMs).atZone(zoneId))
     }
 
+    private val clockTimeRegex = Regex("^\\d{2}:\\d{2}:\\d{2}$")
+
     fun formatShortTime(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
+        if (clockTimeRegex.matches(trimmed)) return trimmed
         val parsed = parseTimestampMs(trimmed, zoneId)
         if (parsed > 0L) return formatClockTime(parsed, zoneId)
         return trimmed.substringAfter('T', trimmed.substringAfter(' ', "")).take(8)

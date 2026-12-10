@@ -257,4 +257,60 @@ class LogsViewModelTest {
             assertTrue(items.single().active)
         } finally { scope.cancel() }
     }
+
+    @Test fun kernelDirectConnectionsReportTrafficAndContributeToTotalSpeed() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var nowMs = 1_765_260_000_000L
+        var directUp = 1_000L
+        var directDown = 10_000L
+        try {
+            val client = ModuleApiClient(transport = TestApiTransport { _ ->
+                apiSuccess(
+                    """
+                    {
+                      "running": true,
+                      "upload_total": 0,
+                      "download_total": 0,
+                      "connections": [
+                        {
+                          "id": "kernel:10234|tcp|163.177.115.79:443",
+                          "active": true,
+                          "upload": $directUp,
+                          "download": $directDown,
+                          "start": "",
+                          "chains": ["direct"],
+                          "rule": "内核直连",
+                          "metadata": {
+                            "network": "tcp",
+                            "type": "direct",
+                            "destination_ip": "163.177.115.79",
+                            "destination_port": "443",
+                            "uid": 10234
+                          }
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+            })
+            val vm = LogsViewModel(LogRepository(client, folder.root), scope, clockMs = { nowMs })
+            vm.refreshConnections()
+
+            nowMs += 2_000L
+            directUp = 5_000L
+            directDown = 110_000L
+            vm.refreshConnections()
+
+            val content = vm.state.value.connections
+            val item = content.items.single()
+            assertEquals(5_000L, item.uploadBytes)
+            assertEquals(110_000L, item.downloadBytes)
+            assertEquals(2_000L, item.uploadSpeedBps)
+            assertEquals(50_000L, item.downloadSpeedBps)
+            assertEquals(2_000L, content.uploadSpeedTotalBps)
+            assertEquals(50_000L, content.downloadSpeedTotalBps)
+            assertEquals(5_000L, content.uploadTotal)
+            assertEquals(110_000L, content.downloadTotal)
+        } finally { scope.cancel() }
+    }
 }
