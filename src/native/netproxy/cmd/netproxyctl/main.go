@@ -124,6 +124,8 @@ func (c *cli) runInternal(ctx context.Context, args []string) int {
 		handler = runGoogleFirewallRepair
 	case "worker":
 		handler = runWorker
+	case "migrate-config":
+		handler = runMigrateConfig
 	default:
 		writeJSON(os.Stderr, result{Schema: 1, OK: false, Code: "command.failed", Message: fmt.Sprintf("未知内部命令 %q", args[0])})
 		return 1

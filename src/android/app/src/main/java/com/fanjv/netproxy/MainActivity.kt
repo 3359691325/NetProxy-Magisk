@@ -10,8 +10,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import com.fanjv.netproxy.core.module.ConfigMigrationChange
+import com.fanjv.netproxy.core.module.ConfigMigrationNotice
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -178,6 +187,7 @@ internal fun NetProxyApp(themeViewModel: ThemeViewModel) {
     val catalogNodesViewModel: CatalogNodesViewModel = netProxyViewModel()
     val moduleAccess: ModuleAccessViewModel = netProxyViewModel()
     val availability by moduleAccess.state.collectAsStateWithLifecycle()
+    val migrationNotice by moduleAccess.migrationNotice.collectAsStateWithLifecycle()
     var reconnect by rememberSaveable { mutableStateOf(false) }
     val overlayBackdrop = rememberBlurBackdrop()
 
@@ -276,6 +286,7 @@ internal fun NetProxyApp(themeViewModel: ThemeViewModel) {
                 }
             }
             ModuleConnectionDialog(reconnect, moduleAccess::reconnect) { reconnect = false }
+            ConfigMigrationNoticeDialog(migrationNotice, onDismiss = moduleAccess::dismissMigrationNotice)
         }
     }
 }
@@ -315,6 +326,108 @@ private fun ModuleConnectionDialog(show: Boolean, connect: suspend (String) -> U
                         }
                     })
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ConfigMigrationNoticeDialog(
+    notice: ConfigMigrationNotice?,
+    onDismiss: () -> Unit,
+) {
+    val active = notice ?: return
+    val colors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+    val textStyles = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
+    val summary = if (active.fromVersion.isNotBlank() && active.toVersion.isNotBlank()) {
+        stringResource(R.string.config_migration_summary_versions, active.fromVersion, active.toVersion, active.changes.size)
+    } else {
+        stringResource(R.string.config_migration_summary_generic, active.changes.size)
+    }
+    OverlayDialog(
+        show = true,
+        title = stringResource(R.string.config_migration_title),
+        onDismissRequest = onDismiss,
+        insideMargin = DpSize(0.dp, 24.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = summary,
+                style = textStyles.body2,
+                color = colors.onSurfaceSecondary,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                active.changes.forEach { change ->
+                    ConfigMigrationChangeItem(change)
+                }
+            }
+            AppDialogButton(
+                text = stringResource(R.string.config_migration_confirm),
+                modifier = Modifier.fillMaxWidth(),
+                role = DialogActionRole.Primary,
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConfigMigrationChangeItem(change: ConfigMigrationChange) {
+    val colors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+    val textStyles = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
+    val actionLabel = when (change.action) {
+        "added" -> stringResource(R.string.config_migration_action_added)
+        "updated" -> stringResource(R.string.config_migration_action_updated)
+        "removed" -> stringResource(R.string.config_migration_action_removed)
+        "reset" -> stringResource(R.string.config_migration_action_reset)
+        else -> change.action
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "[$actionLabel] ${change.file} · ${change.field}",
+            style = textStyles.footnote1,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
+        Text(
+            text = change.reason,
+            style = textStyles.footnote2,
+            color = colors.onSurfaceSecondary,
+        )
+        if (change.oldValue.isNotBlank() && change.newValue.isNotBlank()) {
+            Text(
+                text = "${change.oldValue} → ${change.newValue}",
+                style = textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+            )
+        } else if (change.oldValue.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.config_migration_old_value, change.oldValue),
+                style = textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+            )
+        } else if (change.newValue.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.config_migration_new_value, change.newValue),
+                style = textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+            )
         }
     }
 }

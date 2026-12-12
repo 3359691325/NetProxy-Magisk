@@ -67,6 +67,8 @@ func (s *Server) registerResources() {
 	s.route("GET /api/v1/config", resourceReadTimeout, false, s.readConfig)
 	s.route("PUT /api/v1/config", resourceWriteTimeout, true, s.saveConfig)
 	s.route("POST /api/v1/config/validate", resourceWriteTimeout, true, s.validateConfig)
+	s.route("GET /api/v1/config/migration-notice", resourceReadTimeout, false, s.readConfigMigrationNotice)
+	s.route("DELETE /api/v1/config/migration-notice", resourceReadTimeout, false, s.dismissConfigMigrationNotice)
 	s.route("GET /api/v1/network/wifi-list", resourceReadTimeout, false, s.listWiFi)
 	s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
 	s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
@@ -522,6 +524,34 @@ func (s *Server) applyConfigContent(ctx context.Context, r *http.Request, valida
 		action = "validate"
 	}
 	return contract.Success("config."+action, "配置检查通过", map[string]string{"target": target, "revision": revision}), err
+}
+
+
+func (s *Server) readConfigMigrationNotice(_ context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
+	}
+	notice, err := module.ReadConfigMigrationNotice(s.options)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	if notice == nil {
+		return contract.Success("config.migration_notice", "无待处理配置迁移提示", map[string]any{"pending": false}), nil
+	}
+	return contract.Success("config.migration_notice", "配置迁移提示", map[string]any{
+		"pending": true,
+		"notice":  notice,
+	}), nil
+}
+
+func (s *Server) dismissConfigMigrationNotice(_ context.Context, r *http.Request) (contract.Result, error) {
+	if err := resourceEmptyRequest(r); err != nil {
+		return contract.Result{}, err
+	}
+	if err := module.DismissConfigMigrationNotice(s.options); err != nil {
+		return contract.Result{}, err
+	}
+	return contract.Success("config.migration_notice.dismissed", "配置迁移提示已确认", map[string]any{"pending": false}), nil
 }
 
 func (s *Server) listWiFi(ctx context.Context, r *http.Request) (contract.Result, error) {

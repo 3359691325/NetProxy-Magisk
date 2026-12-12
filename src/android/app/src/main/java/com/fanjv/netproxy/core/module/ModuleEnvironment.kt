@@ -25,6 +25,8 @@ internal interface ModuleEnvironment {
     val totalMemoryBytes: Long
     suspend fun availability(): ModuleAvailability
     suspend fun reconnect(address: String)
+    suspend fun migrationNotice(): ConfigMigrationNotice? = null
+    suspend fun dismissMigrationNotice() {}
 }
 
 internal class ModuleAccessViewModel(
@@ -33,23 +35,59 @@ internal class ModuleAccessViewModel(
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow<ModuleAvailability?>(null)
     val state = _state.asStateFlow()
+    private val _migrationNotice = MutableStateFlow<ConfigMigrationNotice?>(null)
+    val migrationNotice = _migrationNotice.asStateFlow()
     private var refreshJob: Job? = null
+    private var noticeJob: Job? = null
 
     suspend fun reconnect(address: String) {
         refreshJob?.cancelAndJoin()
         environment.reconnect(address)
         _state.value = ModuleAvailability(ModuleConnectionState.READY)
+        fetchMigrationNotice()
     }
 
     fun refresh() {
         if (refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
-            _state.value = try {
+            val next = try {
                 environment.availability()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 ModuleAvailability(ModuleConnectionState.UNAVAILABLE)
+            }
+            _state.value = next
+            if (next.available) {
+                fetchMigrationNotice()
+            }
+        }
+    }
+
+    fun dismissMigrationNotice() {
+        _migrationNotice.value = null
+        viewModelScope.launch {
+            try {
+                environment.dismissMigrationNotice()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun fetchMigrationNotice() {
+        if (noticeJob?.isActive == true || _migrationNotice.value != null) return
+        noticeJob = viewModelScope.launch {
+            val pending = try {
+                environment.migrationNotice()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (pending != null && pending.changes.isNotEmpty()) {
+                _migrationNotice.value = pending
             }
         }
     }
@@ -75,4 +113,17 @@ internal class AndroidModuleEnvironment(
     }
 
     override suspend fun reconnect(address: String) = client.reconnect(address)
+
+    override suspend fun migrationNotice(): ConfigMigrationNotice? {
+        val envelope = client.read<ConfigMigrationNoticeEnvelope>("/config/migration-notice")
+        return if (envelope.pending && envelope.notice != null && envelope.notice.changes.isNotEmpty()) {
+            envelope.notice
+        } else {
+            null
+        }
+    }
+
+    override suspend fun dismissMigrationNotice() {
+        client.delete("/config/migration-notice")
+    }
 }

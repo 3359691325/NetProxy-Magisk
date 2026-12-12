@@ -144,7 +144,7 @@ choose_volume_option() {
 
 #######################################
 # 参数: 无。
-# 返回: 0=确认完成，1=取消或当前格式的数据不完整。
+# 返回: 0=确认完成，1=当前 Catalog 不可用。
 #######################################
 choose_install_mode() {
   if ! has_existing_user_data; then
@@ -152,42 +152,13 @@ choose_install_mode() {
     print_step "未发现现有用户数据，将执行全新安装"
     return 0
   fi
-  INSTALL_MODE=preserve
-  print_title "选择安装方式"
-  local timeout=10
-  while :; do
-    choose_volume_option "$timeout" "保留现有数据" "仅保留节点与订阅（配置恢复默认）" \
-      "全新安装（不保留现有数据）" || return 1
-    case "$VOLUME_CHOICE" in
-      1) INSTALL_MODE=preserve ;;
-      2) INSTALL_MODE=nodes ;;
-      3) INSTALL_MODE=fresh ;;
-    esac
-    [ "$INSTALL_MODE" = fresh ] || break
-    print_warn "全新安装将清除节点、订阅、配置和模块日志"
-    ui_print "  [音量-] 再次确认  [音量+] 返回选择；10 秒无操作取消安装"
-    wait_volume_key 10 || { stop_key_listener; return 1; }
-    stop_key_listener
-    case "$VOLUME_KEY" in
-      down) break ;;
-      up) timeout=20 ;;
-      *) print_error "未确认全新安装，已取消"; return 1 ;;
-    esac
-  done
-  if [ "$INSTALL_MODE" != fresh ] && [ ! -d "$LIVE_DIR/data/catalog" ]; then
+  if [ ! -d "$LIVE_DIR/data/catalog" ]; then
     print_error "当前 Catalog 不存在，无法保留节点与订阅"
     return 1
   fi
-  if [ "$INSTALL_MODE" = preserve ]; then
-    local entry
-    for entry in $CONFIG_ENTRIES; do
-      [ -e "$LIVE_DIR/$entry" ] || {
-        print_error "当前用户配置不完整：$entry；请选择仅保留节点与订阅或全新安装"
-        return 1
-      }
-    done
-  fi
-  print_ok "安装方式已确认"
+  INSTALL_MODE=preserve
+  print_step "检测到现有用户数据，将自动沿用上次配置并兼容迁移（无需按键选择）"
+  print_ok "已自动选择：保留现有数据与配置"
 }
 
 #######################################
@@ -306,13 +277,12 @@ rollback_snapshot() {
 #######################################
 copy_user_data_locked() {
   [ "$INSTALL_MODE" != fresh ] || return 0
-  local snapshot entries entry failed=false
+  local snapshot entries entry failed=false defaults_dir="$MODPATH/.install-defaults/config"
   [ -d "$LIVE_DIR/data/catalog" ] || return 1
   [ ! -e "$LIVE_DIR/runtime/.config-apply" ] || return 1
-  if [ "$INSTALL_MODE" = preserve ]; then
-    for entry in $CONFIG_ENTRIES; do
-      [ -e "$LIVE_DIR/$entry" ] || return 1
-    done
+  if [ "$INSTALL_MODE" = preserve ] && [ ! -d "$defaults_dir" ]; then
+    mkdir -p "$MODPATH/.install-defaults" \
+      && cp -a "$MODPATH/config" "$defaults_dir" || return 1
   fi
   entries="$(persistent_entries)" || return 1
   snapshot="$(mktemp -d "$MODPATH/.install-state.XXXXXX")" || return 1
@@ -326,8 +296,11 @@ copy_user_data_locked() {
       cp -a "$LIVE_DIR/$entry" "$snapshot/current/$entry" || { failed=true; break; }
       if [ "$entry" = config ]; then
         # 用户配置可包含核心持久状态；仅内置远程规则由本次安装包提供。
-        rm -rf "$snapshot/current/config/singbox/rules/remote" \
-          && cp -a "$MODPATH/config/singbox/rules/remote" "$snapshot/current/config/singbox/rules/remote" \
+        local remote_src="$MODPATH/config/singbox/rules/remote"
+        [ ! -d "$defaults_dir/singbox/rules/remote" ] || remote_src="$defaults_dir/singbox/rules/remote"
+        mkdir -p "$snapshot/current/config/singbox/rules" \
+          && rm -rf "$snapshot/current/config/singbox/rules/remote" \
+          && cp -a "$remote_src" "$snapshot/current/config/singbox/rules/remote" \
           || { failed=true; break; }
       fi
     fi
@@ -347,6 +320,13 @@ copy_user_data_locked() {
       fi
       mv "$snapshot/current/$entry" "$MODPATH/$entry" || { failed=true; break; }
     done
+  fi
+  if [ "$failed" = false ] && [ "$INSTALL_MODE" = preserve ] && [ -d "$defaults_dir" ]; then
+    NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyctl" __internal migrate-config \
+      --module-dir "$MODPATH" \
+      --defaults-dir "$defaults_dir" \
+      --from-prop "$LIVE_DIR/module.prop" \
+      --to-prop "$MODPATH/module.prop" >/dev/null 2>&1 || failed=true
   fi
   if [ "$failed" = true ]; then
     rollback_snapshot "$snapshot" || return 1
@@ -387,7 +367,7 @@ with_user_data_locks() (
   exec 9>/dev/netproxy/service.lock.flock
   # mksh 默认关闭外部命令的额外描述符，必须显式重定向传给 flock。
   flock -n 9 9>&9 || exit 1
-  mkdir -p "$LIVE_DIR/config/inbound" || exit 1
+  mkdir -p "$LIVE_DIR/config/inbound" "$LIVE_DIR/config/singbox" "$LIVE_DIR/data" || exit 1
   exec 8>"$LIVE_DIR/config/inbound/inbound.json.lock"
   flock -n 8 8>&8 || exit 1
   exec 7>"$LIVE_DIR/config/module.json.lock"
@@ -453,7 +433,7 @@ commit_hot_update() {
     done
   fi
   [ ! -e "$backup_dir" ] || return 1
-  rm -f "$MODPATH/update" || return 1
+  rm -rf "$MODPATH/.install-defaults" "$MODPATH/update" || return 1
   mv "$LIVE_DIR" "$backup_dir" || return 1
   if ! mv "$MODPATH" "$LIVE_DIR"; then
     mv "$backup_dir" "$LIVE_DIR" || write_log ERROR failed module.restore_failed "模块目录恢复失败，请勿重启并检查安装目录"
@@ -506,17 +486,13 @@ install_bundled_manager() {
     print_error "安装包缺少 NetProxy 管理器 APK"
     return 1
   fi
-  choose_volume_option 10 "安装或更新管理器" "跳过管理器安装" || return 1
-  if [ "$VOLUME_CHOICE" -eq 2 ]; then
-    print_step "已跳过管理器安装"
+  print_step "正在自动安装或更新 NetProxy 管理器..."
+  # PackageManager 经 Binder 接收输出描述符，不能直接写入安装器的 system_file 日志。
+  if install_output="$(pm install -r "$MODPATH/NetProxy.apk" < /dev/null 2>&1)"; then
+    print_ok "管理器安装成功"
   else
-    # PackageManager 经 Binder 接收输出描述符，不能直接写入安装器的 system_file 日志。
-    if install_output="$(pm install -r "$MODPATH/NetProxy.apk" < /dev/null 2>&1)"; then
-      print_ok "管理器安装成功"
-    else
-      print_warn "管理器安装失败，模块安装继续；未卸载或清除现有应用"
-      ui_print "  $install_output"
-    fi
+    print_warn "管理器安装失败，模块安装继续；未卸载或清除现有应用"
+    ui_print "  $install_output"
   fi
   rm -f "$MODPATH/NetProxy.apk"
 }
@@ -577,6 +553,7 @@ if [ "${BOOTMODE:-false}" = true ] && schedule_hot_update; then
   ui_print "  接下来约 3 秒请不要重启；若立即重启，"
   ui_print "  模块管理器将按标准流程应用暂存模块"
 else
+  rm -rf "$MODPATH/.install-defaults"
   print_title "安装完成"
   ui_print "  请重启设备应用新版本"
 fi

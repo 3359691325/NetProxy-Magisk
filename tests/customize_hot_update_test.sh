@@ -72,6 +72,7 @@ write_module() {
     'case "$1:$2:$3" in' \
     '  __internal:worker:stop) exit "${TEST_WORKER_STOP:-0}" ;;' \
     '  __internal:google-firewall:--module-dir) exit "${TEST_GOOGLE_FIREWALL:-0}" ;;' \
+    '  __internal:migrate-config:--module-dir) exit "${TEST_MIGRATE_CONFIG:-0}" ;;' \
     '  service:stop:) exit "${TEST_SERVICE_STOP:-0}" ;;' \
     '  config:check:) exit "${TEST_CONFIG_CHECK:-0}" ;;' \
     '  api:init:) exit "${TEST_API_INIT:-0}" ;;' \
@@ -103,7 +104,7 @@ reset_modules() {
   SERVICE_STOPPED=false
   KEY_PID=""
   TEST_RUNNING=false
-  unset TEST_WORKER_STOP TEST_SERVICE_STOP TEST_CONFIG_CHECK TEST_PIDOF TEST_API_INIT TEST_GOOGLE_FIREWALL
+  unset TEST_WORKER_STOP TEST_SERVICE_STOP TEST_CONFIG_CHECK TEST_PIDOF TEST_API_INIT TEST_GOOGLE_FIREWALL TEST_MIGRATE_CONFIG
 }
 
 assert_value() { grep -Fxq "$2" "$1"; }
@@ -144,35 +145,17 @@ test_title_spacing() (
 
 test_install_choices() (
   reset_modules
-  wait_volume_key() { next_test_key "$@"; }
-  for pair in 'timeout:preserve' 'down:preserve' 'up down:nodes' \
-    'up up down down:fresh' 'up up up down:preserve' 'up up down up down:preserve'; do
-    CHOICES="${pair%:*}"
-    choose_install_mode > "$WORKDIR/menu"
-    [ "$INSTALL_MODE" = "${pair##*:}" ]
-    [ "$(sed -n '5p' "$WORKDIR/menu")" = '' ]
-    [ "$(sed -n '6p' "$WORKDIR/menu")" = '  1. 保留现有数据（默认）' ]
-    grep -Fq '[音量+] 循环选择  [音量-] 确认' "$WORKDIR/menu"
-  done
-  for CHOICES in 'up timeout' 'up up timeout' 'up up down timeout' 'up up down up timeout' 'error'; do
-    if choose_install_mode > "$WORKDIR/menu"; then
-      printf '%s\n' '操作后超时不能自动确认安装' >&2
-      exit 1
-    fi
-    assert_module "$LIVE/config/module.json" current
-  done
-  rm "$LIVE/config/singbox/config.json"
-  CHOICES=timeout
-  if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
-  CHOICES='up down'
+  wait_volume_key() { printf 'unexpected wait_volume_key\n' >&2; exit 1; }
   choose_install_mode > "$WORKDIR/menu"
-  [ "$INSTALL_MODE" = nodes ]
+  [ "$INSTALL_MODE" = preserve ]
+  grep -Fq '保留现有数据' "$WORKDIR/menu"
+  # 即使旧版缺少个别配置文件，也自动保留并交由迁移逻辑补齐。
+  rm "$LIVE/config/singbox/config.json"
+  choose_install_mode > "$WORKDIR/menu"
+  [ "$INSTALL_MODE" = preserve ]
   rm -rf "$LIVE"
-  CHOICES=timeout
   choose_install_mode > "$WORKDIR/menu"
   [ "$INSTALL_MODE" = fresh ]
-  grep -qx 10 "$WORKDIR/timeouts"
-  grep -qx 20 "$WORKDIR/timeouts"
 )
 
 test_key_events() (
@@ -278,8 +261,15 @@ test_snapshot_rename_failure() (
 test_missing_current_data() (
   reset_modules
   rm "$LIVE/config/singbox/config.json"
+  copy_user_data_locked
+  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  assert_module "$STAGE/config/module.json" current
+  reset_modules
+  TEST_MIGRATE_CONFIG=1
+  export TEST_MIGRATE_CONFIG
   if copy_user_data_locked; then exit 1; fi
   assert_module "$STAGE/config/module.json" package
+  unset TEST_MIGRATE_CONFIG
   INSTALL_MODE=nodes
   copy_user_data_locked
   assert_value "$STAGE/config/singbox/config.json" package-config
@@ -292,12 +282,12 @@ test_missing_current_data() (
 test_missing_inbound() (
   reset_modules
   rm -rf "$LIVE/config/inbound"
-  wait_volume_key() { VOLUME_KEY=timeout; }
-  if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
-  grep -Fq 'config/inbound/inbound.json' "$WORKDIR/menu"
-  grep -Fq '请选择仅保留节点与订阅或全新安装' "$WORKDIR/menu"
-  if copy_user_data_locked; then exit 1; fi
-  assert_inbound "$STAGE/config/inbound/inbound.json" package
+  choose_install_mode > "$WORKDIR/menu"
+  [ "$INSTALL_MODE" = preserve ]
+  copy_user_data_locked
+  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  reset_modules
+  rm -rf "$LIVE/config/inbound"
   for mode in nodes fresh; do
     INSTALL_MODE="$mode"
     if command -v flock >/dev/null 2>&1; then
@@ -325,12 +315,12 @@ test_missing_inbound() (
 test_missing_module() (
   reset_modules
   rm "$LIVE/config/module.json"
-  wait_volume_key() { VOLUME_KEY=timeout; }
-  if choose_install_mode > "$WORKDIR/menu"; then exit 1; fi
-  grep -Fq 'config/module.json' "$WORKDIR/menu"
-  grep -Fq '请选择仅保留节点与订阅或全新安装' "$WORKDIR/menu"
-  if copy_user_data_locked; then exit 1; fi
-  assert_module "$STAGE/config/module.json" package
+  choose_install_mode > "$WORKDIR/menu"
+  [ "$INSTALL_MODE" = preserve ]
+  copy_user_data_locked
+  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  reset_modules
+  rm "$LIVE/config/module.json"
   for mode in nodes fresh; do
     INSTALL_MODE="$mode"
     copy_user_data_locked
@@ -388,57 +378,31 @@ test_manager_install() (
     fi
   }
   dumpsys() { printf 'unexpected dumpsys call\n' >> "$CALL_LOG"; return 1; }
-  wait_volume_key() { next_test_key "$@"; }
+  wait_volume_key() { printf 'unexpected wait_volume_key\n' >&2; exit 1; }
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
   grep -Fq '安装 NetProxy 管理器' "$WORKDIR/manager"
   grep -Fq '缺少' "$WORKDIR/manager"
   [ ! -s "$CALL_LOG" ]
   : > "$STAGE/NetProxy.apk"
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
-  for pair in 'down:install' 'timeout:install' 'up down:skip' 'up up down:install'; do
-    CHOICES="${pair%:*}"
-    : > "$CALL_LOG"
-    printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
-    install_bundled_manager > "$WORKDIR/manager"
-    [ ! -e "$STAGE/NetProxy.apk" ]
-    [ "$(sed -n '5p' "$WORKDIR/manager")" = '' ]
-    [ "$(sed -n '6p' "$WORKDIR/manager")" = '  1. 安装或更新管理器（默认）' ]
-    grep -Fq '[音量+] 循环选择  [音量-] 确认' "$WORKDIR/manager"
-    if [ "${pair##*:}" = skip ]; then
-      [ ! -s "$CALL_LOG" ]
-      grep -Fq '已跳过管理器安装' "$WORKDIR/manager"
-    else
-      grep -Fxq "pm install -r $STAGE/NetProxy.apk" "$CALL_LOG"
-      [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
-      grep -Fq '管理器安装成功' "$WORKDIR/manager"
-    fi
-  done
-  for CHOICES in 'up timeout' 'error'; do
-    : > "$CALL_LOG"
-    printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
-    if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
-    [ ! -s "$CALL_LOG" ]
-    [ -f "$STAGE/NetProxy.apk" ]
-    assert_module "$LIVE/config/module.json" current
-  done
-  # 重复安装仍直接调用覆盖安装，不读取已安装版本或自动跳过。
-  CHOICES=down
   : > "$CALL_LOG"
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
-  CHOICES=down
+  [ ! -e "$STAGE/NetProxy.apk" ]
+  grep -Fxq "pm install -r $STAGE/NetProxy.apk" "$CALL_LOG"
+  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
+  grep -Fq '管理器安装成功' "$WORKDIR/manager"
+  # 重复安装仍直接调用覆盖安装，不读取已安装版本或自动跳过。
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
   [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
   MANAGER_INSTALL_EXIT=1
-  CHOICES=down
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   install_bundled_manager > "$WORKDIR/manager"
   grep -Fq '管理器安装失败' "$WORKDIR/manager"
   grep -Fq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$WORKDIR/manager"
   grep -Fq '未卸载或清除现有应用' "$WORKDIR/manager"
   [ ! -e "$STAGE/NetProxy.apk" ]
-  CHOICES=timeout
   printf 'manager fixture\n' > "$STAGE/NetProxy.apk"
   rm() { return 1; }
   if install_bundled_manager > "$WORKDIR/manager"; then exit 1; fi
@@ -501,8 +465,9 @@ test_hot_update_guards() (
   TEST_API_INIT=1
   export TEST_API_INIT
   if commit_hot_update; then exit 1; fi
-  assert_value "$CALL_LOG" 'api init'
-  [ "$(wc -l < "$CALL_LOG")" -eq 1 ]
+  grep -Fxq 'api init' "$CALL_LOG"
+  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
   assert_value "$LIVE/module.prop" version=current
   assert_module "$LIVE/config/module.json" current
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
@@ -529,7 +494,8 @@ test_hot_update_latest_data() (
   assert_value "$LIVE/data/catalog/default/provider.json" latest-provider
 
   reset_modules
-  rm "$LIVE/config/singbox/config.json"
+  TEST_MIGRATE_CONFIG=1
+  export TEST_MIGRATE_CONFIG
   if apply_hot_update; then exit 1; fi
   restore_live_service
   [ -d "$STAGE" ] && [ -f "$LIVE/update" ]
@@ -681,10 +647,11 @@ test_installer_entrypoints() (
   grep -Fq '管理接口凭据初始化失败' "$WORKDIR/install-output"
   assert_value "$LIVE/module.prop" version=current
   [ -d "$STAGE" ]
-  # 保留数据安装会先验证现有 Catalog，再初始化新包 API。
+  # 保留数据安装会先验证现有 Catalog、迁移配置，再初始化新包 API。
   [ "$(sed -n '1p' "$CALL_LOG")" = 'catalog list' ]
-  [ "$(sed -n '2p' "$CALL_LOG")" = 'api init' ]
-  [ "$(wc -l < "$CALL_LOG")" -eq 2 ]
+  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  [ "$(sed -n '3p' "$CALL_LOG")" = 'api init' ]
+  [ "$(wc -l < "$CALL_LOG")" -eq 3 ]
   unset TEST_API_INIT
 
   reset_modules

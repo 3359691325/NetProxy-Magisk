@@ -870,4 +870,14 @@
     <string name="visual_rule_process_name">进程名称</string>
     <string name="policy_nodes_and_policies">%1$d 个节点 · %2$d 项策略</string>
     <string name="policy_item_count">%1$d 项策略</string>
+    <string name="config_migration_title">配置已自动兼容迁移</string>
+    <string name="config_migration_summary_versions">模块已从 %1$s 更新至 %2$s，已自动沿用您的原有配置；为保证正常启动，以下 %3$d 项参数已自动调整：</string>
+    <string name="config_migration_summary_generic">模块更新后已自动沿用您的原有配置；为保证正常启动，以下 %1$d 项参数已自动调整：</string>
+    <string name="config_migration_confirm">我知道了</string>
+    <string name="config_migration_action_added">新增</string>
+    <string name="config_migration_action_updated">修改</string>
+    <string name="config_migration_action_removed">移除</string>
+    <string name="config_migration_action_reset">重置</string>
+    <string name="config_migration_old_value">原值：%1$s</string>
+    <string name="config_migration_new_value">新值：%1$s</string>
 </resources>

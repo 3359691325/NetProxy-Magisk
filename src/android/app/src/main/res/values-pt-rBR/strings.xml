@@ -840,4 +840,14 @@
     <string name="visual_rule_process_name">Process Names</string>
     <string name="policy_nodes_and_policies">%1$d nós · %2$d políticas</string>
     <string name="policy_item_count">%1$d políticas</string>
+    <string name="config_migration_title">Configuração migrada</string>
+    <string name="config_migration_summary_versions">Atualizado de %1$s para %2$s. Suas configurações anteriores foram mantidas e %3$d parâmetro(s) foram ajustados automaticamente para manter o módulo funcionando:</string>
+    <string name="config_migration_summary_generic">Suas configurações anteriores foram mantidas após a atualização e %1$d parâmetro(s) foram ajustados automaticamente para manter o módulo funcionando:</string>
+    <string name="config_migration_confirm">Entendi</string>
+    <string name="config_migration_action_added">Adicionado</string>
+    <string name="config_migration_action_updated">Modificado</string>
+    <string name="config_migration_action_removed">Removido</string>
+    <string name="config_migration_action_reset">Redefinido</string>
+    <string name="config_migration_old_value">Anterior: %1$s</string>
+    <string name="config_migration_new_value">Padrão: %1$s</string>
 </resources>

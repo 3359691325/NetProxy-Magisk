@@ -135,3 +135,8 @@ func SingBoxLocalRulesDir(singBoxDir string) string {
 func SingBoxRemoteRulesDir(singBoxDir string) string {
 	return filepath.Join(SingBoxRulesDir(singBoxDir), "remote")
 }
+
+// ConfigMigrationNotice 返回模块升级配置自动迁移提示文件路径。
+func (l Layout) ConfigMigrationNotice() string {
+	return filepath.Join(l.Runtime(), "config-migration-notice.json")
+}

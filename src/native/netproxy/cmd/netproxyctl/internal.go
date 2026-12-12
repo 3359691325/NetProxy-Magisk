@@ -55,6 +55,34 @@ func runGoogleFirewallRepair(ctx context.Context, args []string) error {
 	return nil
 }
 
+
+func runMigrateConfig(ctx context.Context, args []string) error {
+	flags := newFlagSet("migrate-config")
+	root := flags.String("module-dir", defaultModuleDir(), "模块根目录")
+	defaultsDir := flags.String("defaults-dir", "", "新版本默认配置目录")
+	fromProp := flags.String("from-prop", "", "旧版本 module.prop 路径")
+	toProp := flags.String("to-prop", "", "新版本 module.prop 路径")
+	skipCoreCheck := flags.Bool("skip-core-check", false, "跳过 sing-box 内核校验（仅用于测试）")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("migrate-config 不接受位置参数")
+	}
+	notice, err := moduleapp.MigrateConfig(ctx, moduleapp.MigrateConfigOptions{
+		ModuleDir:     *root,
+		DefaultsDir:   *defaultsDir,
+		FromProp:      *fromProp,
+		ToProp:        *toProp,
+		SkipCoreCheck: *skipCoreCheck,
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(os.Stdout, result{Schema: 1, OK: true, Code: "config.migrated", Message: "配置迁移完成", Data: notice})
+	return nil
+}
+
 func newFlagSet(name string) *flag.FlagSet {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -68,5 +96,6 @@ func internalUsageText() string {
   netproxyctl __internal boot --module-dir <模块目录>
   netproxyctl __internal google-firewall --module-dir <模块目录>
   netproxyctl __internal worker <start|stop|run> --module-dir <模块目录>
+  netproxyctl __internal migrate-config --module-dir <模块目录> --defaults-dir <默认配置目录>
 `
 }
