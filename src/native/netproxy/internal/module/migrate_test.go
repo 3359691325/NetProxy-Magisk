@@ -295,3 +295,166 @@ exit 0
 		t.Fatalf("expected user custom log.level=debug to be preserved, got:\n%s", string(afterBytes))
 	}
 }
+
+func TestMigrateConfigMergesUpdatedDefaultsWithUserCustomRules(t *testing.T) {
+	moduleDir, defaultsDir := setupMigrateFixture(t)
+	layout := paths.New(moduleDir)
+
+	// 模拟升级前手机上的旧版 config.json：
+	// - 使用旧版内置 dns.rules（前置 evaluate dns-proxy）
+	// - 用户额外自定义了一条 DNS 规则、一个 DNS 服务器、一条路由规则和一个自定义 rule_set
+	singBoxPath := paths.SingBoxConfig(layout.SingBoxDir())
+	defaultBytes, err := os.ReadFile(filepath.Join(defaultsDir, "singbox", "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	userMap, err := parseJSONObjectMap(defaultBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dnsObj := userMap["dns"].(map[string]any)
+	dnsObj["servers"] = append(dnsObj["servers"].([]any), map[string]any{
+		"tag":    "my-custom-dns",
+		"type":   "udp",
+		"server": "119.29.29.29",
+	})
+	dnsObj["rules"] = []any{
+		map[string]any{"clash_mode": "Proxy", "action": "route", "server": "dns-proxy"},
+		map[string]any{"clash_mode": "Direct", "action": "route", "server": "dns-direct"},
+		map[string]any{"action": "evaluate", "server": "dns-proxy"},
+		map[string]any{"domain_suffix": []any{"my-custom.example"}, "action": "route", "server": "my-custom-dns"},
+		map[string]any{"match_response": true, "rule_set": []any{"direct", "geosite/apple-cn"}, "action": "route", "server": "dns-direct"},
+		map[string]any{"rule_set": []any{"geosite/cn"}, "action": "route", "server": "dns-direct"},
+	}
+
+	routeObj := userMap["route"].(map[string]any)
+	routeObj["rule_set"] = append(routeObj["rule_set"].([]any), map[string]any{
+		"type":   "local",
+		"tag":    "my-custom-set",
+		"format": "source",
+		"path":   "./rules/local/custom.json",
+	})
+	userRouteRules := routeObj["rules"].([]any)
+	customRouteRule := map[string]any{
+		"package_name": []any{"com.google.android.gms"},
+		"action":       "route",
+		"outbound":     "Proxy",
+	}
+	routeObj["rules"] = insertRulesAt(userRouteRules, 7, []any{customRouteRule})
+
+	userBytes, err := marshalPrettyJSON(userMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(singBoxPath, userBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 第一次升级：新默认 dns.rules 应覆盖旧版 evaluate(dns-proxy)，同时保留所有用户自定义项。
+	notice, err := MigrateConfig(t.Context(), MigrateConfigOptions{
+		ModuleDir:     moduleDir,
+		DefaultsDir:   defaultsDir,
+		SkipCoreCheck: true,
+	})
+	if err != nil {
+		t.Fatalf("MigrateConfig failed: %v", err)
+	}
+	if len(notice.Changes) == 0 {
+		t.Fatal("expected dns update change in notice")
+	}
+
+	mergedBytes, err := os.ReadFile(singBoxPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mergedText := string(mergedBytes)
+	if strings.Contains(mergedText, `"action": "evaluate",\n        "server": "dns-proxy"`) || strings.Contains(mergedText, `"server": "dns-proxy",\n        "action": "evaluate"`) {
+		t.Fatalf("legacy evaluate(dns-proxy) should have been replaced:\n%s", mergedText)
+	}
+	for _, want := range []string{
+		`"geosite/bilibili"`,
+		`"server": "dns-direct"`,
+		`"my-custom.example"`,
+		`"my-custom-dns"`,
+		`"com.google.android.gms"`,
+		`"my-custom-set"`,
+	} {
+		if !strings.Contains(mergedText, want) {
+			t.Fatalf("merged config missing %s:\n%s", want, mergedText)
+		}
+	}
+
+	// 验证快照已落盘，且紧接着再次运行无变更升级不会重复弹窗。
+	if _, err := os.Stat(layout.SingBoxDefaultsSnapshot()); err != nil {
+		t.Fatalf("expected defaults snapshot to be saved: %v", err)
+	}
+	secondNotice, err := MigrateConfig(t.Context(), MigrateConfigOptions{
+		ModuleDir:     moduleDir,
+		DefaultsDir:   defaultsDir,
+		SkipCoreCheck: true,
+	})
+	if err != nil {
+		t.Fatalf("second MigrateConfig failed: %v", err)
+	}
+	if len(secondNotice.Changes) != 0 {
+		t.Fatalf("expected 0 changes on unchanged defaults re-run, got %+v", secondNotice.Changes)
+	}
+
+	// 模拟下一次模块更新：新版本在默认 route.rules 中新增内置规则、在默认 local/direct.json 中新增规则；
+	// 同时用户在 local/direct.json 里也有自己写的规则 -> 两者应合并共存。
+	userLocalDirect := filepath.Join(paths.SingBoxLocalRulesDir(layout.SingBoxDir()), "direct.json")
+	if err := os.WriteFile(userLocalDirect, []byte(`{"version":1,"rules":[{"domain_suffix":["user-home.lan"]}]}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defLocalDirect := filepath.Join(defaultsDir, "singbox", "rules", "local", "direct.json")
+	if err := os.WriteFile(defLocalDirect, []byte(`{"version":1,"rules":[{"domain_suffix":["module-added.cn"]}]}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	nextDefMap, err := parseJSONObjectMap(defaultBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextDefRoute := nextDefMap["route"].(map[string]any)
+	nextDefRoute["rules"] = insertRulesAt(nextDefRoute["rules"].([]any), 8, []any{
+		map[string]any{"rule_set": "geosite/openai", "action": "route", "outbound": "Proxy"},
+	})
+	nextDefBytes, err := marshalPrettyJSON(nextDefMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(defaultsDir, "singbox", "config.json"), nextDefBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	thirdNotice, err := MigrateConfig(t.Context(), MigrateConfigOptions{
+		ModuleDir:     moduleDir,
+		DefaultsDir:   defaultsDir,
+		SkipCoreCheck: true,
+	})
+	if err != nil {
+		t.Fatalf("third MigrateConfig failed: %v", err)
+	}
+	if len(thirdNotice.Changes) < 2 {
+		t.Fatalf("expected both route and local direct.json changes, got %+v", thirdNotice.Changes)
+	}
+
+	finalSingBox, err := os.ReadFile(singBoxPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"geosite/openai"`, `"com.google.android.gms"`, `"my-custom-set"`} {
+		if !strings.Contains(string(finalSingBox), want) {
+			t.Fatalf("3-way merged sing-box config missing %s:\n%s", want, string(finalSingBox))
+		}
+	}
+	finalLocalDirect, err := os.ReadFile(userLocalDirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"user-home.lan"`, `"module-added.cn"`} {
+		if !strings.Contains(string(finalLocalDirect), want) {
+			t.Fatalf("merged local direct.json missing %s:\n%s", want, string(finalLocalDirect))
+		}
+	}
+}

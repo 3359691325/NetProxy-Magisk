@@ -140,3 +140,8 @@ func SingBoxRemoteRulesDir(singBoxDir string) string {
 func (l Layout) ConfigMigrationNotice() string {
 	return filepath.Join(l.Runtime(), "config-migration-notice.json")
 }
+
+// SingBoxDefaultsSnapshot 返回上一次升级时模块内置 sing-box 默认配置的快照路径，用于后续升级的三方合并。
+func (l Layout) SingBoxDefaultsSnapshot() string {
+	return filepath.Join(l.Config(), "telemetry", "singbox-defaults-snapshot.json")
+}

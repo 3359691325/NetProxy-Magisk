@@ -101,6 +101,7 @@ func MigrateConfig(ctx context.Context, opts MigrateConfigOptions) (ConfigMigrat
 		NewOptions(opts.ModuleDir),
 		paths.SingBoxConfig(layout.SingBoxDir()),
 		filepath.Join(opts.DefaultsDir, "singbox", "config.json"),
+		layout.SingBoxDefaultsSnapshot(),
 		opts.SkipCoreCheck,
 	)
 	if err != nil {
@@ -613,27 +614,67 @@ func migrateLocalRules(targetDir, defaultDir string) ([]ConfigMigrationChange, e
 		}
 		name := entry.Name()
 		dst := filepath.Join(targetDir, name)
-		if _, err := os.Stat(dst); err == nil {
-			continue
-		}
 		srcBytes, err := os.ReadFile(filepath.Join(defaultDir, name))
 		if err != nil {
 			return nil, err
 		}
-		if err := writeParentAndFile(dst, srcBytes); err != nil {
+		dstBytes, statErr := os.ReadFile(dst)
+		if statErr != nil {
+			if !os.IsNotExist(statErr) {
+				return nil, statErr
+			}
+			if err := writeParentAndFile(dst, srcBytes); err != nil {
+				return nil, err
+			}
+			changes = append(changes, ConfigMigrationChange{
+				File:   "config/singbox/rules/local/" + name,
+				Field:  "(整个文件)",
+				Action: "added",
+				Reason: "缺少本地规则文件，已从新版本默认配置补齐",
+			})
+			continue
+		}
+
+		// 若新版本默认本地规则文件包含默认规则条目，则合并进用户现有文件而不删除用户自定义规则。
+		defObj, defErr := parseJSONObjectMap(srcBytes)
+		userObj, userErr := parseJSONObjectMap(dstBytes)
+		if defErr != nil || userErr != nil {
+			continue
+		}
+		defRules, _ := defObj["rules"].([]any)
+		if len(defRules) == 0 {
+			continue
+		}
+		userRules, _ := userObj["rules"].([]any)
+		added := 0
+		for _, r := range defRules {
+			if !containsJSONValue(userRules, r) {
+				userRules = append(userRules, cloneJSONValue(r))
+				added++
+			}
+		}
+		if added == 0 {
+			continue
+		}
+		userObj["rules"] = userRules
+		encoded, err := marshalPrettyJSON(userObj)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeParentAndFile(dst, encoded); err != nil {
 			return nil, err
 		}
 		changes = append(changes, ConfigMigrationChange{
 			File:   "config/singbox/rules/local/" + name,
-			Field:  "(整个文件)",
-			Action: "added",
-			Reason: "缺少本地规则文件，已从新版本默认配置补齐",
+			Field:  "rules",
+			Action: "updated",
+			Reason: fmt.Sprintf("模块默认本地规则新增 %d 条，已与您的自定义规则合并", added),
 		})
 	}
 	return changes, nil
 }
 
-func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defaultPath string, skipCoreCheck bool) ([]ConfigMigrationChange, error) {
+func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defaultPath, snapshotPath string, skipCoreCheck bool) ([]ConfigMigrationChange, error) {
 	const relFile = "config/singbox/config.json"
 	defaultBytes, err := os.ReadFile(defaultPath)
 	if err != nil {
@@ -643,6 +684,11 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 	if err != nil {
 		return nil, fmt.Errorf("默认 sing-box 配置格式无效: %w", err)
 	}
+	saveSnapshot := func() {
+		if strings.TrimSpace(snapshotPath) != "" {
+			_ = writeParentAndFile(snapshotPath, defaultBytes)
+		}
+	}
 
 	userBytes, err := os.ReadFile(targetPath)
 	if err != nil {
@@ -650,6 +696,7 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 			if err := writeParentAndFile(targetPath, defaultBytes); err != nil {
 				return nil, err
 			}
+			saveSnapshot()
 			return []ConfigMigrationChange{{
 				File:   relFile,
 				Field:  "(整个文件)",
@@ -665,12 +712,22 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 		if err := writeParentAndFile(targetPath, defaultBytes); err != nil {
 			return nil, err
 		}
+		saveSnapshot()
 		return []ConfigMigrationChange{{
 			File:   relFile,
 			Field:  "(整个文件)",
 			Action: "reset",
 			Reason: "原 sing-box 主配置 JSON 格式无效，已重置为新版本默认配置",
 		}}, nil
+	}
+
+	var prevDefaultMap map[string]any
+	if strings.TrimSpace(snapshotPath) != "" {
+		if snapBytes, snapErr := os.ReadFile(snapshotPath); snapErr == nil {
+			if parsed, parseErr := parseJSONObjectMap(snapBytes); parseErr == nil {
+				prevDefaultMap = parsed
+			}
+		}
 	}
 
 	checkCandidate := func(candidate map[string]any) error {
@@ -684,12 +741,22 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 		return verifyMigratedSingBox(ctx, options, skipCoreCheck)
 	}
 
-	// 先检查现有用户 sing-box 配置是否直接兼容新版本；若完全兼容则保留原样不改动。
-	if err := verifyMigratedSingBox(ctx, options, skipCoreCheck); err == nil {
-		return nil, nil
+	// 优先执行「新版本默认配置覆盖 + 合并保留用户自定义规则与配置」。
+	mergedMap, changes := mergeSingBoxWithDefaults(relFile, userMap, defaultMap, prevDefaultMap)
+	if len(changes) > 0 {
+		if err := checkCandidate(mergedMap); err == nil {
+			saveSnapshot()
+			return changes, nil
+		}
+		// 若合并后未能通过核心检查，继续用 mergedMap 进入后续分区修复兜底。
+		userMap = mergedMap
+	} else {
+		// 无需合并改动时，先检查现有配置是否直接兼容新版本；若完全兼容则保留原样不改动。
+		if err := verifyMigratedSingBox(ctx, options, skipCoreCheck); err == nil {
+			saveSnapshot()
+			return nil, nil
+		}
 	}
-
-	var changes []ConfigMigrationChange
 
 	// 1. 尝试补齐新版本新增的顶层必需分区（如 services、http_clients、experimental 等）。
 	missingAdded := false
@@ -712,6 +779,7 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 	}
 	if missingAdded {
 		if err := checkCandidate(userMap); err == nil {
+			saveSnapshot()
 			return changes, nil
 		}
 	}
@@ -735,6 +803,7 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 				Action: "reset",
 				Reason: "该分区与新版本内核不兼容，已重置为新版本默认配置（其余分区已保留）",
 			})
+			saveSnapshot()
 			return changes, nil
 		}
 	}
@@ -744,12 +813,564 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 	if err := writeParentAndFile(targetPath, defaultBytes); err != nil {
 		return nil, err
 	}
+	saveSnapshot()
 	return []ConfigMigrationChange{{
 		File:   relFile,
 		Field:  "(整个文件)",
 		Action: "reset",
 		Reason: "原 sing-box 配置与新版本内核不兼容（" + summarizeMigrationError(lastErr) + "），已重置为新版本默认配置",
 	}}, nil
+}
+
+func mergeSingBoxWithDefaults(relFile string, userMap, defaultMap, prevDefaultMap map[string]any) (map[string]any, []ConfigMigrationChange) {
+	merged := cloneMap(userMap)
+	var changes []ConfigMigrationChange
+
+	// 1. 同步 $schema。
+	if defSchema, ok := defaultMap["$schema"].(string); ok && defSchema != "" {
+		userSchema, _ := merged["$schema"].(string)
+		if userSchema != defSchema {
+			merged["$schema"] = defSchema
+			changes = append(changes, ConfigMigrationChange{
+				File:     relFile,
+				Field:    "$schema",
+				Action:   "updated",
+				OldValue: userSchema,
+				NewValue: defSchema,
+				Reason:   "已更新为新版本默认 Schema 定义",
+			})
+		}
+	}
+
+	builtInRuleSets := collectBuiltInRuleSetTags(defaultMap, prevDefaultMap)
+
+	// 2. 合并 dns 分区（模块更新时覆盖内置默认规则与服务器，同时保留并合并用户的自定义规则与服务器）。
+	if defDNS, ok := defaultMap["dns"].(map[string]any); ok {
+		userDNS, hasUserDNS := merged["dns"].(map[string]any)
+		var prevDNS map[string]any
+		if prevDefaultMap != nil {
+			prevDNS, _ = prevDefaultMap["dns"].(map[string]any)
+		}
+		if hasUserDNS && (prevDNS == nil || !jsonValuesEqual(defDNS, prevDNS)) {
+			nextDNS, customCount := mergeDNSSection(userDNS, defDNS, prevDNS, builtInRuleSets)
+			if !jsonValuesEqual(nextDNS, userDNS) {
+				merged["dns"] = nextDNS
+				reason := "模块默认 DNS 规则已更新，已自动覆盖内置配置"
+				if customCount > 0 {
+					reason = fmt.Sprintf("模块默认 DNS 规则已更新，已覆盖内置配置并合并保留 %d 项自定义规则/服务器", customCount)
+				}
+				changes = append(changes, ConfigMigrationChange{
+					File:   relFile,
+					Field:  "dns",
+					Action: "updated",
+					Reason: reason,
+				})
+			}
+		}
+	}
+
+	// 3. 合并 route 分区（模块更新时覆盖内置规则集与路由规则，同时合并保留用户自定义规则集与路由规则）。
+	if defRoute, ok := defaultMap["route"].(map[string]any); ok {
+		userRoute, hasUserRoute := merged["route"].(map[string]any)
+		var prevRoute map[string]any
+		if prevDefaultMap != nil {
+			prevRoute, _ = prevDefaultMap["route"].(map[string]any)
+		}
+		if hasUserRoute && (prevRoute == nil || !jsonValuesEqual(defRoute, prevRoute)) {
+			nextRoute, customCount := mergeRouteSection(userRoute, defRoute, prevRoute, builtInRuleSets)
+			if !jsonValuesEqual(nextRoute, userRoute) {
+				merged["route"] = nextRoute
+				reason := "模块默认路由规则已更新，已自动覆盖内置配置"
+				if customCount > 0 {
+					reason = fmt.Sprintf("模块默认路由规则已更新，已覆盖内置配置并合并保留 %d 项自定义规则/规则集", customCount)
+				}
+				changes = append(changes, ConfigMigrationChange{
+					File:   relFile,
+					Field:  "route",
+					Action: "updated",
+					Reason: reason,
+				})
+			}
+		}
+	}
+
+	// 4. 合并 outbounds 分区（仅当模块默认 outbounds 变化时更新内置组，同时保留用户自定义策略组）。
+	if defOutbounds, ok := defaultMap["outbounds"].([]any); ok {
+		userOutbounds, hasUserOutbounds := merged["outbounds"].([]any)
+		var prevOutbounds []any
+		if prevDefaultMap != nil {
+			prevOutbounds, _ = prevDefaultMap["outbounds"].([]any)
+		}
+		if hasUserOutbounds && prevOutbounds != nil && !jsonValuesEqual(defOutbounds, prevOutbounds) {
+			nextOutbounds, customCount := mergeOutboundsSection(userOutbounds, defOutbounds, prevOutbounds)
+			if !jsonValuesEqual(nextOutbounds, userOutbounds) {
+				merged["outbounds"] = nextOutbounds
+				reason := "模块默认出站策略组已更新，已自动覆盖内置配置"
+				if customCount > 0 {
+					reason = fmt.Sprintf("模块默认出站策略组已更新，已覆盖内置配置并保留 %d 个自定义策略组", customCount)
+				}
+				changes = append(changes, ConfigMigrationChange{
+					File:   relFile,
+					Field:  "outbounds",
+					Action: "updated",
+					Reason: reason,
+				})
+			}
+		}
+	}
+
+	return merged, changes
+}
+
+func mergeDNSSection(userDNS, defDNS, prevDNS map[string]any, builtInRuleSets map[string]bool) (map[string]any, int) {
+	next := cloneMap(defDNS)
+	customCount := 0
+
+	// 合并 dns.servers：以新默认为主，合并 hosts.predefined 中的用户条目，并追加用户自定义服务器。
+	defServers, _ := next["servers"].([]any)
+	userServers, _ := userDNS["servers"].([]any)
+	var prevServers []any
+	if prevDNS != nil {
+		prevServers, _ = prevDNS["servers"].([]any)
+	}
+	mergedServers, customServers := mergeDNSServers(userServers, defServers, prevServers)
+	if mergedServers != nil {
+		next["servers"] = mergedServers
+	}
+	customCount += customServers
+
+	// 合并 dns.rules：以新默认为主，提取用户自定义规则并插入到 clash_mode 规则之后。
+	defRules, _ := next["rules"].([]any)
+	userRules, _ := userDNS["rules"].([]any)
+	var prevRules []any
+	if prevDNS != nil {
+		prevRules, _ = prevDNS["rules"].([]any)
+	}
+	customRules := extractCustomRules(userRules, defRules, prevRules, func(rule any) bool {
+		return isLegacyBuiltInDNSRule(rule, builtInRuleSets)
+	})
+	if len(customRules) > 0 {
+		insertIdx := findDNSInsertIndex(defRules)
+		next["rules"] = insertRulesAt(defRules, insertIdx, customRules)
+		customCount += len(customRules)
+	}
+
+	return next, customCount
+}
+
+func mergeDNSServers(userServers, defServers, prevServers []any) ([]any, int) {
+	result := make([]any, 0, len(defServers)+len(userServers))
+	defTags := make(map[string]int, len(defServers))
+	for _, s := range defServers {
+		cloned := cloneJSONValue(s)
+		if obj, ok := cloned.(map[string]any); ok {
+			if tag, ok := obj["tag"].(string); ok && tag != "" {
+				defTags[tag] = len(result)
+			}
+		}
+		result = append(result, cloned)
+	}
+	prevTags := collectObjectTags(prevServers)
+	customCount := 0
+
+	for _, s := range userServers {
+		obj, ok := s.(map[string]any)
+		if !ok {
+			continue
+		}
+		tag, _ := obj["tag"].(string)
+		if idx, exists := defTags[tag]; exists {
+			// 对 hosts 服务器的 predefined 字段做键值合并，保留用户额外写入的静态 hosts。
+			if defObj, ok := result[idx].(map[string]any); ok {
+				if userPre, ok := obj["predefined"].(map[string]any); ok {
+					defPre, _ := defObj["predefined"].(map[string]any)
+					if defPre == nil {
+						defPre = make(map[string]any)
+					}
+					for host, ips := range userPre {
+						if _, has := defPre[host]; !has {
+							defPre[host] = cloneJSONValue(ips)
+							customCount++
+						}
+					}
+					defObj["predefined"] = defPre
+				}
+			}
+			continue
+		}
+		if prevServers != nil && prevTags[tag] {
+			// 旧版本内置服务器已在新版本中移除。
+			continue
+		}
+		result = append(result, cloneJSONValue(s))
+		customCount++
+	}
+	return result, customCount
+}
+
+func mergeRouteSection(userRoute, defRoute, prevRoute map[string]any, builtInRuleSets map[string]bool) (map[string]any, int) {
+	next := cloneMap(defRoute)
+	customCount := 0
+
+	// 合并 route.rule_set：以新默认为主，追加用户自定义的 rule_set。
+	defSets, _ := next["rule_set"].([]any)
+	userSets, _ := userRoute["rule_set"].([]any)
+	var prevSets []any
+	if prevRoute != nil {
+		prevSets, _ = prevRoute["rule_set"].([]any)
+	}
+	mergedSets, customSets := mergeRuleSets(userSets, defSets, prevSets)
+	if mergedSets != nil {
+		next["rule_set"] = mergedSets
+	}
+	customCount += customSets
+
+	// 合并 route.rules：以新默认为主，提取用户自定义路由规则并插入安全策略位置（block 之后、geosite 之前）。
+	defRules, _ := next["rules"].([]any)
+	userRules, _ := userRoute["rules"].([]any)
+	var prevRules []any
+	if prevRoute != nil {
+		prevRules, _ = prevRoute["rules"].([]any)
+	}
+	customRules := extractCustomRules(userRules, defRules, prevRules, func(rule any) bool {
+		return isLegacyBuiltInRouteRule(rule, builtInRuleSets)
+	})
+	if len(customRules) > 0 {
+		insertIdx := findRoutePolicyInsertIndex(defRules)
+		next["rules"] = insertRulesAt(defRules, insertIdx, customRules)
+		customCount += len(customRules)
+	}
+
+	// 若用户修改过 route.final，在三方合并时保留用户的自定义 final。
+	if prevRoute != nil {
+		if userFinal, ok := userRoute["final"].(string); ok && userFinal != "" {
+			prevFinal, _ := prevRoute["final"].(string)
+			if prevFinal != "" && userFinal != prevFinal {
+				next["final"] = userFinal
+			}
+		}
+	}
+
+	return next, customCount
+}
+
+func mergeRuleSets(userSets, defSets, prevSets []any) ([]any, int) {
+	result := make([]any, 0, len(defSets)+len(userSets))
+	defTags := make(map[string]bool)
+	for _, rs := range defSets {
+		result = append(result, cloneJSONValue(rs))
+		for _, tag := range extractRuleSetTags(rs) {
+			defTags[tag] = true
+		}
+	}
+	prevTags := make(map[string]bool)
+	for _, rs := range prevSets {
+		for _, tag := range extractRuleSetTags(rs) {
+			prevTags[tag] = true
+		}
+	}
+
+	customCount := 0
+	for _, rs := range userSets {
+		tags := extractRuleSetTags(rs)
+		if len(tags) == 0 {
+			continue
+		}
+		allCovered := true
+		for _, tag := range tags {
+			if !defTags[tag] && !(prevSets != nil && prevTags[tag]) {
+				allCovered = false
+				break
+			}
+		}
+		if allCovered {
+			continue
+		}
+		result = append(result, cloneJSONValue(rs))
+		customCount++
+	}
+	return result, customCount
+}
+
+func mergeOutboundsSection(userOutbounds, defOutbounds, prevOutbounds []any) ([]any, int) {
+	result := make([]any, 0, len(defOutbounds)+len(userOutbounds))
+	defTags := make(map[string]int, len(defOutbounds))
+	for _, ob := range defOutbounds {
+		cloned := cloneJSONValue(ob)
+		if obj, ok := cloned.(map[string]any); ok {
+			if tag, ok := obj["tag"].(string); ok && tag != "" {
+				defTags[tag] = len(result)
+			}
+		}
+		result = append(result, cloned)
+	}
+	prevTags := collectObjectTags(prevOutbounds)
+	customCount := 0
+	for _, ob := range userOutbounds {
+		obj, ok := ob.(map[string]any)
+		if !ok {
+			continue
+		}
+		tag, _ := obj["tag"].(string)
+		if _, exists := defTags[tag]; exists {
+			continue
+		}
+		if prevOutbounds != nil && prevTags[tag] {
+			continue
+		}
+		result = append(result, cloneJSONValue(ob))
+		customCount++
+	}
+	return result, customCount
+}
+
+func extractCustomRules(userRules, defRules, prevRules []any, isLegacyBuiltIn func(any) bool) []any {
+	var custom []any
+	for _, rule := range userRules {
+		if containsJSONValue(defRules, rule) {
+			continue
+		}
+		if prevRules != nil {
+			if containsJSONValue(prevRules, rule) {
+				continue
+			}
+		} else if isLegacyBuiltIn != nil && isLegacyBuiltIn(rule) {
+			continue
+		}
+		if !containsJSONValue(custom, rule) {
+			custom = append(custom, cloneJSONValue(rule))
+		}
+	}
+	return custom
+}
+
+func insertRulesAt(base []any, idx int, extra []any) []any {
+	if idx < 0 {
+		idx = 0
+	}
+	if idx > len(base) {
+		idx = len(base)
+	}
+	out := make([]any, 0, len(base)+len(extra))
+	for _, item := range base[:idx] {
+		out = append(out, cloneJSONValue(item))
+	}
+	for _, item := range extra {
+		out = append(out, cloneJSONValue(item))
+	}
+	for _, item := range base[idx:] {
+		out = append(out, cloneJSONValue(item))
+	}
+	return out
+}
+
+func findDNSInsertIndex(rules []any) int {
+	idx := 0
+	for i, raw := range rules {
+		obj, ok := raw.(map[string]any)
+		if !ok {
+			break
+		}
+		if _, hasClashMode := obj["clash_mode"]; hasClashMode {
+			idx = i + 1
+			continue
+		}
+		break
+	}
+	return idx
+}
+
+func findRoutePolicyInsertIndex(rules []any) int {
+	// 与 Android 端 LocalRuleDocument.automaticPolicyInsertion 保持一致：
+	// 插在 Direct/sniff/hijack-dns/Proxy/proxy/direct/block 之后、geosite/* 内置分流规则之前。
+	for i, raw := range rules {
+		obj, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if action, _ := obj["action"].(string); action == "reject" {
+			return i + 1
+		}
+	}
+	for i, raw := range rules {
+		obj, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if tags := extractStringList(obj["rule_set"]); len(tags) > 0 {
+			for _, tag := range tags {
+				if strings.HasPrefix(tag, "geosite/") || strings.HasPrefix(tag, "geoip/") {
+					return i
+				}
+			}
+		}
+	}
+	return len(rules)
+}
+
+func isLegacyBuiltInDNSRule(raw any, builtInRuleSets map[string]bool) bool {
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return false
+	}
+	// 内置 evaluate 规则（例如旧版 evaluate dns-proxy）
+	if action, _ := obj["action"].(string); action == "evaluate" {
+		server, _ := obj["server"].(string)
+		return server == "dns-proxy" || server == "dns-direct"
+	}
+	// 仅包含 clash_mode 的内置规则
+	if _, hasMode := obj["clash_mode"]; hasMode && len(obj) <= 3 {
+		return true
+	}
+	// 逻辑去广告内置规则（clash_mode: RuleAllowAds + 内置 rule_set）
+	if t, _ := obj["type"].(string); t == "logical" {
+		subRules, _ := obj["rules"].([]any)
+		if len(subRules) > 0 {
+			allBuiltIn := true
+			for _, sub := range subRules {
+				if !isLegacyBuiltInDNSRule(sub, builtInRuleSets) {
+					allBuiltIn = false
+					break
+				}
+			}
+			return allBuiltIn
+		}
+	}
+	// 仅使用内置 rule_set 且不包含任何用户自定义匹配字段的规则
+	if tags := extractStringList(obj["rule_set"]); len(tags) > 0 {
+		for k := range obj {
+			switch k {
+			case "rule_set", "match_response", "action", "server", "clash_mode", "invert":
+			default:
+				return false
+			}
+		}
+		for _, tag := range tags {
+			if !builtInRuleSets[tag] {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func isLegacyBuiltInRouteRule(raw any, builtInRuleSets map[string]bool) bool {
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return false
+	}
+	action, _ := obj["action"].(string)
+	if action == "sniff" || action == "resolve" || action == "hijack-dns" {
+		return true
+	}
+	if _, hasPrivate := obj["ip_is_private"]; hasPrivate && len(obj) <= 3 {
+		return true
+	}
+	if _, hasMode := obj["clash_mode"]; hasMode && len(obj) <= 3 {
+		return true
+	}
+	if t, _ := obj["type"].(string); t == "logical" {
+		subRules, _ := obj["rules"].([]any)
+		if len(subRules) > 0 {
+			allBuiltIn := true
+			for _, sub := range subRules {
+				if !isLegacyBuiltInRouteRule(sub, builtInRuleSets) {
+					allBuiltIn = false
+					break
+				}
+			}
+			return allBuiltIn
+		}
+	}
+	if tags := extractStringList(obj["rule_set"]); len(tags) > 0 {
+		for k := range obj {
+			switch k {
+			case "rule_set", "action", "outbound", "clash_mode", "invert":
+			default:
+				return false
+			}
+		}
+		for _, tag := range tags {
+			if !builtInRuleSets[tag] {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func collectBuiltInRuleSetTags(maps ...map[string]any) map[string]bool {
+	tags := make(map[string]bool)
+	for _, m := range maps {
+		if m == nil {
+			continue
+		}
+		routeObj, ok := m["route"].(map[string]any)
+		if !ok {
+			continue
+		}
+		sets, ok := routeObj["rule_set"].([]any)
+		if !ok {
+			continue
+		}
+		for _, rs := range sets {
+			for _, tag := range extractRuleSetTags(rs) {
+				tags[tag] = true
+			}
+		}
+	}
+	return tags
+}
+
+func extractRuleSetTags(raw any) []string {
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return extractStringList(obj["tag"])
+}
+
+func extractStringList(raw any) []string {
+	switch v := raw.(type) {
+	case string:
+		if strings.TrimSpace(v) == "" {
+			return nil
+		}
+		return []string{v}
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+func collectObjectTags(items []any) map[string]bool {
+	tags := make(map[string]bool, len(items))
+	for _, item := range items {
+		if obj, ok := item.(map[string]any); ok {
+			if tag, ok := obj["tag"].(string); ok && tag != "" {
+				tags[tag] = true
+			}
+		}
+	}
+	return tags
+}
+
+func containsJSONValue(list []any, target any) bool {
+	for _, item := range list {
+		if jsonValuesEqual(item, target) {
+			return true
+		}
+	}
+	return false
 }
 
 func verifyMigratedSingBox(ctx context.Context, options Options, skipCoreCheck bool) error {
