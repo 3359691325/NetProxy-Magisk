@@ -59,6 +59,8 @@ func setupMigrateFixture(t *testing.T) (moduleDir, defaultsDir string) {
 }
 
 func TestMigrateConfigPreservesCompatibleSettingsWithoutNotice(t *testing.T) {
+	// 模拟后台热更新时 Magisk 的 /dev/tmp 已被清理的场景，确认不会误判配置不兼容。
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "deleted-dev-tmp"))
 	moduleDir, defaultsDir := setupMigrateFixture(t)
 	layout := paths.New(moduleDir)
 

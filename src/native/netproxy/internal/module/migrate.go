@@ -753,7 +753,15 @@ func migrateSingBoxConfig(ctx context.Context, options Options, targetPath, defa
 }
 
 func verifyMigratedSingBox(ctx context.Context, options Options, skipCoreCheck bool) error {
-	temporary, err := os.MkdirTemp("", "netproxy-migrate-check-")
+	// 后台热更新阶段 Magisk 的 TMPDIR（如 /dev/tmp）可能已被回收，临时检查目录必须建在模块 runtime 目录内。
+	tempParent := options.RuntimeDir
+	if strings.TrimSpace(tempParent) == "" {
+		tempParent = filepath.Dir(options.StateFile)
+	}
+	if err := os.MkdirAll(tempParent, 0o700); err != nil {
+		return err
+	}
+	temporary, err := os.MkdirTemp(tempParent, ".migrate-check-")
 	if err != nil {
 		return err
 	}
