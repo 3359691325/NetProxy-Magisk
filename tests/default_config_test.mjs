@@ -52,16 +52,27 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
       if (rule.rules) renameModes(rule.rules)
     }
   }
-  renameModes(expected.dns.rules)
   renameModes(expected.route.rules)
-  const matchLocalResponses = rules => {
-    for (const rule of rules) {
-      if (list(rule.rule_set).some(tag => ['proxy', 'direct', 'block'].includes(tag))) rule.match_response = true
-      if (rule.rules) matchLocalResponses(rule.rules)
-    }
-  }
-  matchLocalResponses(expected.dns.rules)
-  expected.dns.rules.splice(2, 0, { action: 'evaluate', server: 'dns-proxy' })
+  expected.dns.rules = [
+    { clash_mode: 'Proxy', action: 'route', server: 'dns-proxy' },
+    { clash_mode: 'Direct', action: 'route', server: 'dns-direct' },
+    { rule_set: ['proxy'], action: 'route', server: 'dns-proxy' },
+    { rule_set: ['direct', 'geosite/apple-cn', 'geosite/bilibili'], action: 'route', server: 'dns-direct' },
+    {
+      type: 'logical',
+      mode: 'and',
+      rules: [
+        { clash_mode: 'RuleAllowAds', invert: true },
+        { rule_set: ['block', 'Ads_AWAvenue', 'geosite/category-ads-all'] },
+      ],
+      action: 'reject',
+    },
+    { rule_set: proxyServices, action: 'route', server: 'dns-proxy' },
+    { rule_set: ['geosite/cn'], action: 'route', server: 'dns-direct' },
+    { rule_set: ['geosite/geolocation-!cn'], action: 'route', server: 'dns-proxy' },
+    { action: 'evaluate', server: 'dns-direct' },
+    { match_response: true, rule_set: ['geoip/cn'], action: 'route', server: 'dns-direct' },
+  ]
   expected.route.rules.push({ clash_mode: 'Rule', action: 'route', outbound: expected.route.final })
   const directIndex = expected.route.rules.findIndex(rule => rule.clash_mode === 'Direct')
   expected.route.rules.unshift(...expected.route.rules.splice(directIndex, 1))
