@@ -3,6 +3,7 @@ package service
 import (
 	"bufio"
 	"encoding/hex"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -12,16 +13,68 @@ import (
 
 const maxKernelDirectConnections = 80
 
+type procNetSocketEntry struct {
+	proto        string
+	inode        string
+	localIPStr   string
+	localPortStr string
+	remIPStr     string
+	remPortStr   string
+	uid          int
+}
+
 func readKernelDirectConnections(singBoxPID int64, active []ConnectionItem) []ConnectionItem {
 	if singBoxPID <= 0 {
 		return nil
 	}
-	excluded := collectProcessSocketInodes(singBoxPID)
-	for inode := range collectProcessSocketInodes(int64(os.Getpid())) {
-		excluded[inode] = struct{}{}
-	}
+	// Run slower netlink/conntrack traffic collection before snapshotting
+	// process socket inodes to minimize the race window with /proc/net scans.
 	traffic := collectKernelTrafficIndex()
-	return readProcNetDirectConnectionsWithTraffic("/proc/net", excluded, active, traffic)
+	localAddrs := collectLocalInterfaceAddrs()
+
+	excludedBefore := collectProcessSocketInodes(singBoxPID)
+	for inode := range collectProcessSocketInodes(int64(os.Getpid())) {
+		excludedBefore[inode] = struct{}{}
+	}
+
+	raw := scanProcNetDirectEntries("/proc/net", excludedBefore, localAddrs, active)
+	if len(raw) == 0 {
+		return nil
+	}
+
+	// Second snapshot catches sockets accepted or dialed by sing-box during
+	// the /proc/net scan (for example, short-lived eBPF cgroup sockets owned
+	// by root).
+	excludedAfter := collectProcessSocketInodes(singBoxPID)
+	for inode := range collectProcessSocketInodes(int64(os.Getpid())) {
+		excludedAfter[inode] = struct{}{}
+	}
+
+	return aggregateProcNetEntries(raw, excludedAfter, traffic, maxKernelDirectConnections)
+}
+
+func collectLocalInterfaceAddrs() map[netip.Addr]struct{} {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	result := make(map[netip.Addr]struct{}, len(addrs))
+	for _, a := range addrs {
+		var ip net.IP
+		switch v := a.(type) {
+		case *net.IPNet:
+			ip = v.IP
+		case *net.IPAddr:
+			ip = v.IP
+		}
+		if ip == nil {
+			continue
+		}
+		if parsed, ok := netip.AddrFromSlice(ip); ok {
+			result[parsed.Unmap()] = struct{}{}
+		}
+	}
+	return result
 }
 
 func collectProcessSocketInodes(pid int64) map[string]struct{} {
@@ -59,6 +112,27 @@ func readProcNetDirectConnectionsWithTraffic(
 	active []ConnectionItem,
 	traffic *kernelTrafficIndex,
 ) []ConnectionItem {
+	return readProcNetDirectConnectionsWithOptions(procNetDir, excludedInodes, nil, nil, active, traffic)
+}
+
+func readProcNetDirectConnectionsWithOptions(
+	procNetDir string,
+	excludedBefore map[string]struct{},
+	excludedAfter map[string]struct{},
+	localAddrs map[netip.Addr]struct{},
+	active []ConnectionItem,
+	traffic *kernelTrafficIndex,
+) []ConnectionItem {
+	raw := scanProcNetDirectEntries(procNetDir, excludedBefore, localAddrs, active)
+	return aggregateProcNetEntries(raw, excludedAfter, traffic, maxKernelDirectConnections)
+}
+
+func scanProcNetDirectEntries(
+	procNetDir string,
+	excludedInodes map[string]struct{},
+	localAddrs map[netip.Addr]struct{},
+	active []ConnectionItem,
+) []procNetSocketEntry {
 	bySrcPortDest := make(map[string]struct{}, len(active))
 	byUIDDest := make(map[string]struct{}, len(active))
 	for _, item := range active {
@@ -75,8 +149,7 @@ func readProcNetDirectConnectionsWithTraffic(
 		}
 	}
 
-	seenIndex := make(map[string]int)
-	result := make([]ConnectionItem, 0, 32)
+	entries := make([]procNetSocketEntry, 0, 32)
 	sources := []struct {
 		file  string
 		proto string
@@ -93,10 +166,10 @@ func readProcNetDirectConnectionsWithTraffic(
 		if err != nil {
 			continue
 		}
-		parseProcNetEntries(file, src.proto, src.isTCP, excludedInodes, bySrcPortDest, byUIDDest, traffic, seenIndex, &result, maxKernelDirectConnections)
+		parseProcNetEntries(file, src.proto, src.isTCP, excludedInodes, localAddrs, bySrcPortDest, byUIDDest, &entries)
 		_ = file.Close()
 	}
-	return result
+	return entries
 }
 
 func parseProcNetEntries(
@@ -104,16 +177,11 @@ func parseProcNetEntries(
 	proto string,
 	isTCP bool,
 	excludedInodes map[string]struct{},
+	localAddrs map[netip.Addr]struct{},
 	bySrcPortDest map[string]struct{},
 	byUIDDest map[string]struct{},
-	traffic *kernelTrafficIndex,
-	seenIndex map[string]int,
-	result *[]ConnectionItem,
-	maxItems int,
+	entries *[]procNetSocketEntry,
 ) {
-	if maxItems <= 0 {
-		return
-	}
 	scanner := bufio.NewScanner(file)
 	// Skip header line
 	if !scanner.Scan() {
@@ -150,7 +218,10 @@ func parseProcNetEntries(
 		if !okLocal || !okRem || remPort == 0 {
 			continue
 		}
-		if isIgnoredProcIP(remIP) || localIP.IsLoopback() {
+		if isIgnoredProcIP(remIP) || localIP.IsLoopback() || localIP == remIP {
+			continue
+		}
+		if _, isLocal := localAddrs[remIP]; isLocal {
 			continue
 		}
 
@@ -177,19 +248,47 @@ func parseProcNetEntries(
 			}
 		}
 
-		stats := traffic.lookup(proto, inode, localIPStr, localPortStr, remIPStr, remPortStr)
-		dedupeKey := strconv.Itoa(uid) + "|" + proto + "|" + remIPStr + ":" + remPortStr
-		if idx, dup := seenIndex[dedupeKey]; dup {
-			(*result)[idx].Upload += stats.Upload
-			(*result)[idx].Download += stats.Download
-			continue
-		}
-		if len(*result) >= maxItems {
-			continue
-		}
-		seenIndex[dedupeKey] = len(*result)
+		*entries = append(*entries, procNetSocketEntry{
+			proto:        proto,
+			inode:        inode,
+			localIPStr:   localIPStr,
+			localPortStr: localPortStr,
+			remIPStr:     remIPStr,
+			remPortStr:   remPortStr,
+			uid:          uid,
+		})
+	}
+}
 
-		*result = append(*result, ConnectionItem{
+func aggregateProcNetEntries(
+	entries []procNetSocketEntry,
+	excludedAfter map[string]struct{},
+	traffic *kernelTrafficIndex,
+	maxItems int,
+) []ConnectionItem {
+	if maxItems <= 0 || len(entries) == 0 {
+		return nil
+	}
+	seenIndex := make(map[string]int, len(entries))
+	result := make([]ConnectionItem, 0, min(len(entries), maxItems))
+
+	for _, entry := range entries {
+		if _, skip := excludedAfter[entry.inode]; skip {
+			continue
+		}
+		stats := traffic.lookup(entry.proto, entry.inode, entry.localIPStr, entry.localPortStr, entry.remIPStr, entry.remPortStr)
+		dedupeKey := strconv.Itoa(entry.uid) + "|" + entry.proto + "|" + entry.remIPStr + ":" + entry.remPortStr
+		if idx, dup := seenIndex[dedupeKey]; dup {
+			result[idx].Upload += stats.Upload
+			result[idx].Download += stats.Download
+			continue
+		}
+		if len(result) >= maxItems {
+			continue
+		}
+		seenIndex[dedupeKey] = len(result)
+
+		result = append(result, ConnectionItem{
 			ID:       "kernel:" + dedupeKey,
 			Active:   true,
 			Upload:   stats.Upload,
@@ -197,16 +296,17 @@ func parseProcNetEntries(
 			Chains:   []string{"direct"},
 			Rule:     "内核直连",
 			Metadata: ConnectionMetadata{
-				Network:         proto,
+				Network:         entry.proto,
 				Type:            "direct",
-				SourceIP:        localIPStr,
-				DestinationIP:   remIPStr,
-				SourcePort:      localPortStr,
-				DestinationPort: remPortStr,
-				UID:             uid,
+				SourceIP:        entry.localIPStr,
+				DestinationIP:   entry.remIPStr,
+				SourcePort:      entry.localPortStr,
+				DestinationPort: entry.remPortStr,
+				UID:             entry.uid,
 			},
 		})
 	}
+	return result
 }
 
 func parseProcAddrPort(token string) (netip.Addr, uint16, bool) {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -110,5 +111,54 @@ func TestReadProcNetDirectConnectionsAggregatesTrafficFromKernelIndex(t *testing
 	udpItem := byNet["udp"]
 	if udpItem.Upload != 3500 || udpItem.Download != 95000 {
 		t.Fatalf("expected UDP traffic up=3500 down=95000, got up=%d down=%d", udpItem.Upload, udpItem.Download)
+	}
+}
+
+func TestReadProcNetDirectConnectionsFiltersLocalIPv6AndPostScanExcludedInodes(t *testing.T) {
+	dir := t.TempDir()
+	// Phone's own IPv6: 2408:8459:d020:a16f:249b:561c:69e8:b932
+	// In /proc/net/tcp6 (4x little-endian 32-bit words):
+	// 24088459 -> 59840824
+	// d020a16f -> 6FA120D0
+	// 249b561c -> 1C569B24
+	// 69e8b932 -> 32B9E869
+	selfIPv6 := "598408246FA120D01C569B2432B9E869"
+	// Another local interface IPv6: 2408:8459:d020:a16f::1
+	otherLocalIPv6 := "598408246FA120D00000000001000000"
+	// External IPv6: 2607:f8b0:4023:c0b::bc
+	extIPv6 := "B0F807260B0C234000000000BC000000"
+
+	tcp6Content := "" +
+		"  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n" +
+		// 0: self-to-self eBPF cgroup accepted socket (uid=0, remPort=42418 -> 0xA5B2)
+		"   0: " + selfIPv6 + ":9876 " + selfIPv6 + ":A5B2 01 00000000:00000000 00:00000000 00000000     0        0 30001 1 0000 20 4 30 10 -1\n" +
+		// 1: remIP is another local interface IP on device (uid=0)
+		"   1: " + selfIPv6 + ":9876 " + otherLocalIPv6 + ":A5B3 01 00000000:00000000 00:00000000 00000000     0        0 30002 1 0000 20 4 30 10 -1\n" +
+		// 2: sing-box outbound socket created during scan race window (caught by excludedAfter)
+		"   2: " + selfIPv6 + ":C350 " + extIPv6 + ":01BB 01 00000000:00000000 00:00000000 00000000     0        0 30003 1 0000 20 4 30 10 -1\n" +
+		// 3: genuine external direct IPv6 socket from an app (uid=10264)
+		"   3: " + selfIPv6 + ":C351 " + extIPv6 + ":146C 01 00000000:00000000 00:00000000 00000000 10264        0 30004 1 0000 20 4 30 10 -1\n"
+
+	if err := os.WriteFile(filepath.Join(dir, "tcp6"), []byte(tcp6Content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	otherLocalAddr, _, ok := parseProcAddrPort(otherLocalIPv6 + ":0050")
+	if !ok {
+		t.Fatal("failed to parse otherLocalIPv6")
+	}
+	localAddrs := map[netip.Addr]struct{}{
+		otherLocalAddr: {},
+	}
+	excludedAfter := map[string]struct{}{
+		"30003": {},
+	}
+
+	got := readProcNetDirectConnectionsWithOptions(dir, nil, excludedAfter, localAddrs, nil, nil)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 external IPv6 direct connection, got %d: %+v", len(got), got)
+	}
+	if got[0].Metadata.UID != 10264 || got[0].Metadata.DestinationIP != "2607:f8b0:4023:c0b::bc" || got[0].Metadata.DestinationPort != "5228" {
+		t.Fatalf("unexpected direct IPv6 connection: %+v", got[0])
 	}
 }
