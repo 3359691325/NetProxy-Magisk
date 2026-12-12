@@ -129,7 +129,9 @@
           { "clash_mode": "RuleAllowAds", "invert": true },
           { "rule_set": ["block", "Ads_AWAvenue", "geosite/category-ads-all"] }
         ],
-        "action": "reject"
+        "action": "reject",
+        "rcode": "NXDOMAIN",
+        "no_drop": true
       },
       {
         "rule_set": [
@@ -164,8 +166,7 @@
         "rule_set": [
           "geoip/cn"
         ],
-        "action": "route",
-        "server": "dns-direct"
+        "action": "respond"
       }
     ],
     "final": "dns-proxy",
@@ -229,7 +230,8 @@
           { "clash_mode": "RuleAllowAds", "invert": true },
           { "rule_set": ["block", "Ads_AWAvenue", "geosite/category-ads-all"] }
         ],
-        "action": "reject"
+        "action": "reject",
+        "no_drop": true
       },
       { "rule_set": "geosite/bilibili", "action": "route", "outbound": "direct" },
       {

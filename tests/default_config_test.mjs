@@ -66,13 +66,16 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
         { rule_set: ['block', 'Ads_AWAvenue', 'geosite/category-ads-all'] },
       ],
       action: 'reject',
+      rcode: 'NXDOMAIN',
+      no_drop: true,
     },
     { rule_set: proxyServices, action: 'route', server: 'dns-proxy' },
     { rule_set: ['geosite/cn'], action: 'route', server: 'dns-direct' },
     { rule_set: ['geosite/geolocation-!cn'], action: 'route', server: 'dns-proxy' },
     { action: 'evaluate', server: 'dns-direct' },
-    { match_response: true, rule_set: ['geoip/cn'], action: 'route', server: 'dns-direct' },
+    { match_response: true, rule_set: ['geoip/cn'], action: 'respond' },
   ]
+  expected.route.rules.find(rule => rule.action === 'reject').no_drop = true
   expected.route.rules.push({ clash_mode: 'Rule', action: 'route', outbound: expected.route.final })
   const directIndex = expected.route.rules.findIndex(rule => rule.clash_mode === 'Direct')
   expected.route.rules.unshift(...expected.route.rules.splice(directIndex, 1))
