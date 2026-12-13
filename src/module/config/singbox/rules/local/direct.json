@@ -1,1 +1,16 @@
-{"version":1,"rules":[]}
+{
+  "version": 1,
+  "rules": [
+    {
+      "domain": [
+        "apd-pcdnwxlogin.teg.tencent-cloud.net",
+        "apd-pcdnwxnat.teg.tencent-cloud.net",
+        "apd-pcdnwxstat.teg.tencent-cloud.net",
+        "wxa.wxs.qq.com",
+        "wximg.wxs.qq.com",
+        "appcfg.v.qq.com",
+        "commdata.v.qq.com"
+      ]
+    }
+  ]
+}
