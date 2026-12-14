@@ -63,8 +63,8 @@ github.com/pires/go-proxyproto v0.15.0 h1:dTshmNbFm/D+0+sbrxUuddPOZ5Y0B7c5NhtsBk
 github.com/pires/go-proxyproto v0.15.0/go.mod h1:OXsCrKwrK2tXS9YrI5tkHx5xaQlO8FH3lFW76orFh24=
 github.com/quic-go/qpack v0.6.0 h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=
 github.com/quic-go/qpack v0.6.0/go.mod h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=
-github.com/reF1nd/sing-box v1.15.0-alpha.18-reF1nd h1:6JpVLwVf5liXV7JawHeKL4kW3NNkHSk0ndhVNNhym7E=
-github.com/reF1nd/sing-box v1.15.0-alpha.18-reF1nd/go.mod h1:P7RPFDz6MAuN9Gf3qFlbG1S+lKRdwosaiY1POedIyQE=
+github.com/reF1nd/sing-box v1.15.0-beta.1-reF1nd h1:OPMt3et2H2nLGvnr9X5NKmwsUlVIM+zHbKDmxhrZXXI=
+github.com/reF1nd/sing-box v1.15.0-beta.1-reF1nd/go.mod h1:a5VujGlM3g/s7UZZh8SI9ErW7xtyoVqmmTMRhWmyDoY=
 github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff h1:A3yzdwayzHZ9VW0HxDGar0T0XRzNZT6GZFxVFmcOXPs=
 github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff/go.mod h1:7/qFPFH5fqK5XQeY8EA1Qpaly08Av77p38Zt50ieQww=
 github.com/sagernet/fswatch v0.1.3-0.20261206004412-0f3da2cc8c36 h1:RY1J/BxUPPNspZmn/RXThfGIaKVsjeGzT721xHb9A4g=
