@@ -1,5 +1,7 @@
 package com.fanjv.netproxy.feature.kernel.presentation
 
+import com.fanjv.netproxy.feature.kernel.editor.singBoxSchemaJson
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
