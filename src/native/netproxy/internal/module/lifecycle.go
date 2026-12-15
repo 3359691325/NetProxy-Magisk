@@ -242,7 +242,7 @@ func startPreparedService(ctx context.Context, options Options, prepared Prepare
 }
 
 // StopService 终止 sing-box 并清理所有可重建运行时配置。
-func StopService(_ context.Context, options Options) error {
+func StopService(ctx context.Context, options Options) error {
 	if err := ensureLifecycleStateDir(options); err != nil {
 		return err
 	}
@@ -252,6 +252,9 @@ func StopService(_ context.Context, options Options) error {
 	}
 	pid := service.FindProcess(options.SingBoxPath, int(state.PID))
 	logService(options, "INFO", "service.stop", "started", "停止 sing-box 服务")
+	if pid > 0 && state.CoreStartedAtMillis > 0 {
+		snapshotTrafficBeforeStop(ctx, options, state.CoreStartedAtMillis)
+	}
 	stateWriteErr := writeServiceState(options.StateFile, "stopping", int64(pid), state.StartedAt, 0, "")
 	if pid > 0 {
 		if err := terminateService(options, pid); err != nil {
@@ -366,6 +369,7 @@ func reloadPreparedService(ctx context.Context, options Options, prepared Prepar
 	if err != nil {
 		return readyFailure(err)
 	}
+	snapshotTrafficBeforeStop(ctx, options, oldStartedAtMillis)
 	oldStartedAt := oldStartedAtMillis / 1000
 	if err := writeServiceState(options.StateFile, "starting", int64(pid), oldStartedAt, 0, ""); err != nil {
 		return err
@@ -712,4 +716,28 @@ func RecoverEBPFOnNetworkChange(ctx context.Context, options Options, reason str
 	}
 	logService(options, "INFO", "ebpf.recover", "success", "eBPF 接管自动恢复完成 (%s)", reason)
 	return nil
+}
+
+func snapshotTrafficBeforeStop(ctx context.Context, options Options, sessionStartedAtMs int64) {
+	if sessionStartedAtMs <= 0 {
+		return
+	}
+	trafficFile := ""
+	if strings.TrimSpace(options.ModuleDir) != "" {
+		trafficFile = paths.New(options.ModuleDir).TrafficStats()
+	} else if strings.TrimSpace(options.ModuleConfig) != "" {
+		trafficFile = filepath.Join(filepath.Dir(options.ModuleConfig), "telemetry", "traffic.json")
+	}
+	if trafficFile == "" {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	service.SnapshotTraffic(ctx, service.Options{
+		ModuleConfig:     options.ModuleConfig,
+		TrafficStatsFile: trafficFile,
+		ServiceAddress:   options.ServiceAddress,
+		ServiceSecret:    options.ServiceSecret,
+	}, sessionStartedAtMs)
 }

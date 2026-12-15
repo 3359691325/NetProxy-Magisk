@@ -284,7 +284,7 @@ func (f *coreFeed) refresh(topics int) {
 				f.status.ActiveBackend = nil
 				f.status.CoreStartedAtMillis = 0
 				f.status.MemoryBytes, f.status.ConnectionsIn, f.status.ConnectionsOut = 0, 0, 0
-				f.status.UploadTotal, f.status.DownloadTotal = 0, 0
+				f.status.UploadTotal, f.status.DownloadTotal = service.ReadPersistedTraffic(f.h.server.trafficStatsPath())
 				if f.status.State != "stopped" {
 					f.status.OutboundMode = "unknown"
 				}
@@ -362,6 +362,7 @@ func (f *coreFeed) consume(event coreEvent) bool {
 	}
 	if event.status != nil {
 		value := *event.status
+		value.UplinkTotal, value.DownlinkTotal = service.RecordTraffic(f.h.server.trafficStatsPath(), f.identity, value.UplinkTotal, value.DownlinkTotal, false)
 		f.status.MemoryBytes, f.status.ConnectionsIn, f.status.ConnectionsOut = value.Memory, value.ConnectionsIn, value.ConnectionsOut
 		f.status.UploadTotal, f.status.DownloadTotal = value.UplinkTotal, value.DownlinkTotal
 		process, system, count := service.CPUUsage(int(f.saved.PID))

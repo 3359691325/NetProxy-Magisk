@@ -364,11 +364,19 @@ func busy() error {
 	return &contract.Error{Code: "api.busy", Message: "操作正在进行，请稍后再试", HTTPStatus: http.StatusConflict}
 }
 
+func (s *Server) trafficStatsPath() string {
+	if strings.TrimSpace(s.options.ModuleDir) != "" {
+		return paths.New(s.options.ModuleDir).TrafficStats()
+	}
+	return ""
+}
+
 func (s *Server) controlOptions() service.Options {
 	return service.Options{CatalogRoot: s.options.CatalogRoot, ModuleConfig: s.options.ModuleConfig,
 		SingBoxConfig: paths.SingBoxConfig(s.options.SingBoxDir), InboundConfig: s.options.InboundConfig,
 		StateFile: s.options.StateFile, ProgressDir: s.options.ProgressDir,
 		WorkerPIDFile: s.options.WorkerPIDFile, SingBoxPath: s.options.SingBoxPath,
+		TrafficStatsFile: s.trafficStatsPath(),
 		ServiceAddress: s.options.ServiceAddress, ServiceSecret: s.options.ServiceSecret, RequestTimeout: s.options.RequestTimeout}
 }
 

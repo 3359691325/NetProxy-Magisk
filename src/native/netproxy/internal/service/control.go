@@ -33,9 +33,10 @@ type Options struct {
 	ProgressDir    string
 	WorkerPIDFile  string
 	SingBoxPath    string
-	ServiceAddress string
-	ServiceSecret  string
-	RequestTimeout time.Duration
+	TrafficStatsFile string
+	ServiceAddress   string
+	ServiceSecret    string
+	RequestTimeout   time.Duration
 }
 
 // Status 是仪表盘使用的服务状态快照，字段与 netproxyctl schema=1 保持一致。
@@ -145,9 +146,12 @@ func ReadStatus(ctx context.Context, options Options) (Status, error) {
 
 	if status.State == "ready" {
 		mergeRuntimeStatus(ctx, options, &status, state)
-	} else if status.State == "stopped" {
-		// 服务未运行时没有核心实时模式，展示持久化配置作为下一次启动模式。
-		status.OutboundMode = status.ConfiguredOutboundMode
+	} else {
+		status.UploadTotal, status.DownloadTotal = ReadPersistedTraffic(trafficStatsPath(options))
+		if status.State == "stopped" {
+			// 服务未运行时没有核心实时模式，展示持久化配置作为下一次启动模式。
+			status.OutboundMode = status.ConfiguredOutboundMode
+		}
 	}
 	return status, ctx.Err()
 }
@@ -323,14 +327,19 @@ func mergeRuntimeStatus(ctx context.Context, options Options, status *Status, st
 	if modeErr == nil && mode.Current != "" {
 		status.OutboundMode = mode.Current
 	}
+	statsPath := trafficStatsPath(options)
 	if statusErr != nil {
+		status.UploadTotal, status.DownloadTotal = ReadPersistedTraffic(statsPath)
 		return
+	}
+	sessionStartedAt := status.CoreStartedAtMillis
+	if sessionStartedAt <= 0 {
+		sessionStartedAt = state.CoreStartedAtMillis
 	}
 	status.MemoryBytes = apiStatus.Memory
 	status.ConnectionsIn = apiStatus.ConnectionsIn
 	status.ConnectionsOut = apiStatus.ConnectionsOut
-	status.UploadTotal = apiStatus.UplinkTotal
-	status.DownloadTotal = apiStatus.DownlinkTotal
+	status.UploadTotal, status.DownloadTotal = RecordTraffic(statsPath, sessionStartedAt, apiStatus.UplinkTotal, apiStatus.DownlinkTotal, false)
 
 }
 
@@ -454,4 +463,14 @@ func systemCPUTicks() (uint64, int) {
 		cpuCount = 1
 	}
 	return total, cpuCount
+}
+
+func trafficStatsPath(options Options) string {
+	if strings.TrimSpace(options.TrafficStatsFile) != "" {
+		return options.TrafficStatsFile
+	}
+	if strings.TrimSpace(options.ModuleConfig) != "" {
+		return filepath.Join(filepath.Dir(options.ModuleConfig), "telemetry", "traffic.json")
+	}
+	return ""
 }
