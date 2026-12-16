@@ -262,7 +262,7 @@ test_missing_current_data() (
   reset_modules
   rm "$LIVE/config/singbox/config.json"
   copy_user_data_locked
-  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  grep -Fxq 'migrate-config' "$CALL_LOG"
   assert_module "$STAGE/config/module.json" current
   reset_modules
   TEST_MIGRATE_CONFIG=1
@@ -318,7 +318,7 @@ test_missing_module() (
   choose_install_mode > "$WORKDIR/menu"
   [ "$INSTALL_MODE" = preserve ]
   copy_user_data_locked
-  grep -Fq '__internal migrate-config' "$CALL_LOG"
+  grep -Fxq 'migrate-config' "$CALL_LOG"
   reset_modules
   rm "$LIVE/config/module.json"
   for mode in nodes fresh; do
