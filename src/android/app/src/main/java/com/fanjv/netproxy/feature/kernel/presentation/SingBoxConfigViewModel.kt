@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.userMessage
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundSwitchConfirmationRequired
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** 通过 netproxyctl 配置事务驱动 sing-box 配置工作台。 */
+/** 通过 netproxyd 配置事务驱动 sing-box 配置工作台。 */
 internal class SingBoxConfigViewModel(
     private val repository: ConfigRepository,
     private val serviceRepository: ServiceRepository,
@@ -55,7 +55,6 @@ internal class SingBoxConfigViewModel(
                                     filename = document.filename,
                                     category = when {
                                         document.id == "inbound" || document.id.startsWith("inbound/") -> SingBoxDocumentCategory.Inbound
-                                        document.category == "rules" -> SingBoxDocumentCategory.LocalRule
                                         document.category == "runtime" -> SingBoxDocumentCategory.Runtime
                                         else -> SingBoxDocumentCategory.Config
                                     },

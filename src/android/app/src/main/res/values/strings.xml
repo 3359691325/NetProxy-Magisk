@@ -82,7 +82,6 @@
     <string name="dashboard_mode_rule">Rule</string>
     <string name="dashboard_mode_proxy">Proxy</string>
     <string name="dashboard_mode_direct">Direct</string>
-    <string name="dashboard_mode_rule_allow_ads">Rule (allow ads)</string>
     <string name="dashboard_mode_unknown">Active mode unknown</string>
     <string name="dashboard_current_node">Current node</string>
     <string name="dashboard_not_selected">Not selected</string>
@@ -259,8 +258,8 @@
     <string name="module_identity_failed">Module identity verification failed. Tap to reconnect.</string>
     <string name="module_reconnect">Reconnect</string>
     <string name="module_connecting">Connecting…</string>
-    <string name="module_address">Local HTTPS address</string>
-    <string name="module_address_invalid">Use a numeric loopback HTTPS address, such as https://127.0.0.1:9091</string>
+    <string name="module_address">Local HTTP address</string>
+    <string name="module_address_invalid">Use a numeric loopback HTTP address, such as http://127.0.0.1:9091</string>
     <string name="no_module_summary">Check that the module background service is running. Tap to reconnect.</string>
     <string name="about_source_code">View source on %1$s&lt;br/&gt;Join our %2$s channel</string>
     <string name="settings_theme">Appearance</string>
@@ -347,7 +346,6 @@
     <string name="singbox_document_http_clients_summary">HTTP clients used for remote resources</string>
     <string name="singbox_document_services">Service API</string>
     <string name="singbox_document_services_summary">Service API and Dashboard</string>
-    <string name="singbox_document_source_summary">Local rule set source file</string>
     <string name="singbox_document_runtime_summary">Generated automatically when the module starts</string>
     <string name="singbox_document_custom_summary">Separate section in the main configuration</string>
     <string name="json_format_short">Format</string>
@@ -650,7 +648,11 @@
     <string name="routing_delete_action">Delete rule</string>
     <string name="routing_saving">Saving…</string>
     <string name="routing_delete_hint">Other rules will remain unchanged.</string>
-    <string name="routing_raw">Edit rule-set JSON</string>
+    <string name="routing_raw">Edit configuration JSON</string>
+    <string name="routing_invalid_document">Check route.rules and dns.rules in the JSON editor.</string>
+    <string name="routing_only">Route only</string>
+    <string name="routing_sync_dns">Sync domain rule</string>
+    <string name="routing_delete_dns">Also delete the matching DNS rule? The two rules will be removed together.</string>
     <string name="routing_empty">No custom rules</string>
     <string name="routing_empty_hint">Add a rule for an app, domain, IP address or port.</string>
     <string name="routing_values_count">%1$d values</string>
@@ -696,7 +698,6 @@
     <string name="routing_error_port">Enter port numbers from 1 to 65535.</string>
     <string name="routing_error_port_range">Use start:end, with ports from 1 to 65535 and start no greater than end.</string>
     <string name="routing_error_package_name">Enter a full package name, such as com.android.chrome, without a user ID, spaces or a URL.</string>
-    <string name="routing_invalid_document">This rule set cannot be edited as a form. Check its version and rules in the JSON editor.</string>
     <string name="routing_reload_draft">Discard draft and reload</string>
     <string name="policy_node_add_to_groups">Add to policy groups…</string>
     <string name="policy_node_added">Node added to the selected groups</string>

@@ -1,5 +1,7 @@
 # 7.2 → 8.0 架构迁移记录
 
+> 本文记录早期 8.x 架构，不是当前使用指南。当前版本请参阅[安装与升级](/guide/installation)。
+
 ::: warning 历史资料
 本页记录 7.2.0 到 8.0.0 的架构迁移和当时的 Host 基准，不是当前版本功能说明。当前使用方式请从[项目介绍](/guide/introduction)开始。
 :::
@@ -323,7 +325,7 @@ webroot/                模块 WebUI、Service Dashboard
 
 规则进一步区分：
 
-- `rules/local/`：随配置使用的本地 source 规则；
+- 主配置中的 `route.rules` 和 `dns.rules`：自定义分流与域名解析策略；
 - `rules/remote/`：由远程 Provider 管理的内置 SRS 规则资源；
 - Catalog：用户节点和订阅 Provider；
 - runtime：不可由用户编辑的运行时投影。
@@ -367,6 +369,5 @@ webroot/                模块 WebUI、Service Dashboard
 - [安装与升级](/guide/installation)
 - [节点与订阅](/guide/nodes-subscriptions)
 - [透明代理与分应用代理](/guide/transparent-proxy)
-- [CLI 使用](/guide/cli)
 - [配置参考](/config/module)
 - [V7 历史升级指南](/guide/upgrade-v7)

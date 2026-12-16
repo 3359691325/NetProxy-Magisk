@@ -248,8 +248,7 @@ internal fun SingBoxVisualEditor(
             else -> ""
         }
     }
-    val isLocalRule = category == SingBoxDocumentCategory.LocalRule ||
-        documentId.startsWith("singbox/rules/local/")
+    val isLocalRule = documentId.startsWith("singbox/rules/local/")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

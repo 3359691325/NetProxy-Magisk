@@ -80,7 +80,8 @@ func MigrateConfig(ctx context.Context, opts MigrateConfigOptions) (ConfigMigrat
 
 	inboundChanges, err := migrateInboundConfig(
 		layout.InboundConfig(),
-		filepath.Join(opts.DefaultsDir, "inbound", "inbound.json"),
+		filepath.Join(layout.Config(), "inbound", "inbound.json"),
+		filepath.Join(opts.DefaultsDir, "singbox", "inbound.json"),
 	)
 	if err != nil {
 		return ConfigMigrationNotice{}, err
@@ -88,7 +89,7 @@ func MigrateConfig(ctx context.Context, opts MigrateConfigOptions) (ConfigMigrat
 	changes = append(changes, inboundChanges...)
 
 	localRuleChanges, err := migrateLocalRules(
-		paths.SingBoxLocalRulesDir(layout.SingBoxDir()),
+		filepath.Join(layout.SingBoxDir(), "rules", "local"),
 		filepath.Join(opts.DefaultsDir, "singbox", "rules", "local"),
 	)
 	if err != nil {
@@ -265,8 +266,8 @@ func migrateModuleConfig(targetPath, defaultPath string) ([]ConfigMigrationChang
 	return changes, nil
 }
 
-func migrateInboundConfig(targetPath, defaultPath string) ([]ConfigMigrationChange, error) {
-	const relFile = "config/inbound/inbound.json"
+func migrateInboundConfig(targetPath, legacyPath, defaultPath string) ([]ConfigMigrationChange, error) {
+	const relFile = "config/singbox/inbound.json"
 	defaultBytes, err := os.ReadFile(defaultPath)
 	if err != nil {
 		return nil, fmt.Errorf("读取默认入站配置失败: %w", err)
@@ -276,20 +277,37 @@ func migrateInboundConfig(targetPath, defaultPath string) ([]ConfigMigrationChan
 		return nil, fmt.Errorf("默认入站配置格式无效: %w", err)
 	}
 
+	var preChanges []ConfigMigrationChange
 	userBytes, err := os.ReadFile(targetPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			if err := writeParentAndFile(targetPath, defaultBytes); err != nil {
-				return nil, err
+			if legacyPath != "" {
+				if legacyBytes, lerr := os.ReadFile(legacyPath); lerr == nil {
+					userBytes = legacyBytes
+					err = nil
+					preChanges = append(preChanges, ConfigMigrationChange{
+						File:   relFile,
+						Field:  "(文件路径)",
+						Action: "updated",
+						Reason: "已从旧版路径 config/inbound/inbound.json 自动迁移至 config/singbox/inbound.json",
+					})
+				}
 			}
-			return []ConfigMigrationChange{{
-				File:   relFile,
-				Field:  "(整个文件)",
-				Action: "added",
-				Reason: "旧版本缺少入站配置文件，已使用新版本默认配置补齐",
-			}}, nil
 		}
-		return nil, err
+		if err != nil {
+			if os.IsNotExist(err) {
+				if err := writeParentAndFile(targetPath, defaultBytes); err != nil {
+					return nil, err
+				}
+				return []ConfigMigrationChange{{
+					File:   relFile,
+					Field:  "(整个文件)",
+					Action: "added",
+					Reason: "旧版本缺少入站配置文件，已使用新版本默认配置补齐",
+				}}, nil
+			}
+			return nil, err
+		}
 	}
 
 	userMap, err := parseJSONObjectMap(userBytes)
@@ -305,7 +323,7 @@ func migrateInboundConfig(targetPath, defaultPath string) ([]ConfigMigrationChan
 		}}, nil
 	}
 
-	var changes []ConfigMigrationChange
+	changes := append([]ConfigMigrationChange(nil), preChanges...)
 
 	// 1. 顶层只允许白名单字段（与 inbound.parseOuter 的 RejectUnknownMembers 保持一致）。
 	allowedTop := map[string]bool{

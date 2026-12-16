@@ -104,7 +104,6 @@ internal fun SingBoxKernelSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
 
     LaunchedEffect(Unit) { viewModel.refreshDocuments() }
 
@@ -113,9 +112,6 @@ internal fun SingBoxKernelSettingsScreen(
     }
     val coreConfigDocuments = configDocuments.filter { it.section in CoreConfigSections }
     val advancedConfigDocuments = configDocuments.filter { it.section !in CoreConfigSections }
-    val localRuleDocuments = state.documents.filter {
-        it.category == SingBoxDocumentCategory.LocalRule
-    }
     val runtimeDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Runtime
     }
@@ -156,7 +152,6 @@ internal fun SingBoxKernelSettingsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.kernel_settings),
                     navigationIcon = { BackIconButton(onClick = onBack) },
                     scrollBehavior = scrollBehavior,
@@ -203,14 +198,6 @@ internal fun SingBoxKernelSettingsScreen(
                                 keyPrefix = "singbox_core",
                                 title = { stringResource(R.string.singbox_section_core) },
                                 documents = coreConfigDocuments,
-                                onOpen = { navigator.push(Route.JsonEdit(it.id)) },
-                            )
-                        }
-                        if (localRuleDocuments.isNotEmpty()) {
-                            documentSection(
-                                keyPrefix = "singbox_local_rules",
-                                title = { stringResource(R.string.singbox_rule_files) },
-                                documents = localRuleDocuments,
                                 onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                             )
                         }
@@ -380,15 +367,6 @@ internal fun documentBadge(document: SingBoxDocument): Pair<ImageVector, Color> 
         "certificate_providers" -> Icons.Rounded.Security to TelegramBadgeColors.Indigo
         "network_namespaces" -> Icons.Rounded.Lan to TelegramBadgeColors.Pink
         else -> when (document.category) {
-            SingBoxDocumentCategory.LocalRule -> {
-                val lower = document.filename.lowercase()
-                when {
-                    "proxy" in lower -> Icons.Rounded.Public to TelegramBadgeColors.Blue
-                    "direct" in lower -> Icons.Rounded.NearMe to TelegramBadgeColors.Green
-                    "block" in lower || "reject" in lower -> Icons.Rounded.Block to TelegramBadgeColors.Red
-                    else -> Icons.Rounded.Rule to TelegramBadgeColors.Orange
-                }
-            }
             SingBoxDocumentCategory.Runtime -> Icons.Rounded.Visibility to TelegramBadgeColors.Indigo
             SingBoxDocumentCategory.Config -> Icons.Rounded.Tune to TelegramBadgeColors.Blue
             SingBoxDocumentCategory.Inbound -> Icons.Rounded.Input to TelegramBadgeColors.Cyan
@@ -444,7 +422,6 @@ private fun documentSummary(document: SingBoxDocument): String {
         "http_clients" -> stringResource(R.string.singbox_document_http_clients_summary)
         "services" -> stringResource(R.string.singbox_document_services_summary)
         else -> when (document.category) {
-            SingBoxDocumentCategory.LocalRule -> stringResource(R.string.singbox_document_source_summary)
             SingBoxDocumentCategory.Runtime -> stringResource(R.string.singbox_document_runtime_summary)
             SingBoxDocumentCategory.Config -> stringResource(R.string.singbox_document_custom_summary)
             SingBoxDocumentCategory.Inbound -> stringResource(R.string.inbound_full_json)

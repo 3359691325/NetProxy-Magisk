@@ -63,10 +63,10 @@ func (l Layout) APITempDir() string { return filepath.Join(l.DevRoot(), "http") 
 
 func (l Layout) AndroidPlatformDEX() string { return filepath.Join(l.Bin(), "android-platform.dex") }
 
-func (l Layout) AndroidIcons() string { return filepath.Join(l.Data(), "cache", "android-icons") }
+func (l Layout) AndroidIcons() string { return filepath.Join(l.moduleRoot, "cache", "android-icons") }
 
 // InboundConfig 返回受管入站配置文件路径。
-func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "inbound", "inbound.json") }
+func (l Layout) InboundConfig() string { return filepath.Join(l.Config(), "singbox", "inbound.json") }
 
 // SingBoxDir 返回 sing-box 静态配置根目录。
 func (l Layout) SingBoxDir() string { return filepath.Join(l.Config(), "singbox") }
@@ -84,7 +84,7 @@ func (l Layout) ModuleProp() string { return filepath.Join(l.moduleRoot, "module
 func (l Layout) IsLive() bool { return l.moduleRoot == "/data/adb/modules/netproxy" }
 
 // TelemetryState 返回不参与配置编辑与日志导出的设备统计状态。
-func (l Layout) TelemetryState() string { return filepath.Join(l.Config(), "telemetry", "state.json") }
+func (l Layout) TelemetryState() string { return filepath.Join(l.Data(), "telemetry", "state.json") }
 
 // TrafficStats 返回跨重启与模块更新持久化的累计流量统计文件路径。
 func (l Layout) TrafficStats() string { return filepath.Join(l.Config(), "telemetry", "traffic.json") }
@@ -99,7 +99,7 @@ func (l Layout) Bin() string { return filepath.Join(l.moduleRoot, "bin") }
 func (l Layout) SingBox() string { return filepath.Join(l.Bin(), "sing-box") }
 
 // Executable 返回模块唯一 Go 可执行文件路径。
-func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyctl") }
+func (l Layout) Executable() string { return filepath.Join(l.Bin(), "netproxyd") }
 
 // ServiceLog 返回统一服务日志路径。
 func (l Layout) ServiceLog() string { return filepath.Join(l.Logs(), "service.log") }
@@ -111,7 +111,7 @@ func (l Layout) DevRoot() string { return l.devRoot }
 func (l Layout) ServiceState() string { return filepath.Join(l.DevRoot(), "service.json") }
 
 // WorkerPID 返回后台 Worker PID 文件路径。
-func (l Layout) WorkerPID() string { return filepath.Join(l.DevRoot(), "worker.pid") }
+func (l Layout) WorkerPID() string { return filepath.Join(l.DevRoot(), "daemon.pid") }
 
 // ProgressDir 返回订阅进度目录。
 func (l Layout) ProgressDir() string { return filepath.Join(l.DevRoot(), "subscriptions") }
@@ -128,11 +128,6 @@ func RuntimeConfig(runtimeDir string) string { return filepath.Join(runtimeDir, 
 
 // SingBoxRulesDir 返回给定 sing-box 配置根目录下的规则资源目录。
 func SingBoxRulesDir(singBoxDir string) string { return filepath.Join(singBoxDir, "rules") }
-
-// SingBoxLocalRulesDir 返回给定 sing-box 配置根目录下的本地规则目录。
-func SingBoxLocalRulesDir(singBoxDir string) string {
-	return filepath.Join(SingBoxRulesDir(singBoxDir), "local")
-}
 
 // SingBoxRemoteRulesDir 返回给定 sing-box 配置根目录下的远程规则目录。
 func SingBoxRemoteRulesDir(singBoxDir string) string {

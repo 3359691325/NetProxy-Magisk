@@ -20,11 +20,9 @@ func setupMigrateFixture(t *testing.T) (moduleDir, defaultsDir string) {
 	repoConfig := filepath.Join("..", "..", "..", "..", "module", "config")
 	for _, rel := range []string{
 		"module.json",
-		"inbound/inbound.json",
+		"singbox/inbound.json",
 		"singbox/config.json",
-		"singbox/rules/local/block.json",
-		"singbox/rules/local/direct.json",
-		"singbox/rules/local/proxy.json",
+
 	} {
 		data, err := os.ReadFile(filepath.Join(repoConfig, rel))
 		if err != nil {
@@ -160,8 +158,12 @@ func TestMigrateConfigBackfillsMissingAndRemovesDeprecatedFields(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 3. 删除一个本地规则文件，验证自动补齐。
-	if err := os.Remove(filepath.Join(paths.SingBoxLocalRulesDir(layout.SingBoxDir()), "block.json")); err != nil {
+	// 3. 模拟旧版 config/inbound/inbound.json 路径迁移至 config/singbox/inbound.json。
+	legacyInbound := filepath.Join(layout.Config(), "inbound", "inbound.json")
+	if err := os.MkdirAll(filepath.Dir(legacyInbound), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(layout.InboundConfig(), legacyInbound); err != nil {
 		t.Fatal(err)
 	}
 
@@ -231,10 +233,9 @@ func TestMigrateConfigBackfillsMissingAndRemovesDeprecatedFields(t *testing.T) {
 	}
 	assertHasChange("config/module.json", "legacy_flag", "removed")
 	assertHasChange("config/module.json", "wifi.proxy_on_non_wifi", "added")
-	assertHasChange("config/inbound/inbound.json", "ipv6", "added")
-	assertHasChange("config/inbound/inbound.json", "tun.stack", "removed")
-	assertHasChange("config/inbound/inbound.json", "ebpf.local.auto_redirect_tproxy_mark", "removed")
-	assertHasChange("config/singbox/rules/local/block.json", "(整个文件)", "added")
+	assertHasChange("config/singbox/inbound.json", "ipv6", "added")
+	assertHasChange("config/singbox/inbound.json", "tun.stack", "removed")
+	assertHasChange("config/singbox/inbound.json", "ebpf.local.auto_redirect_tproxy_mark", "removed")
 
 	if err := DismissConfigMigrationNotice(NewOptions(moduleDir)); err != nil {
 		t.Fatalf("DismissConfigMigrationNotice failed: %v", err)
@@ -402,11 +403,17 @@ func TestMigrateConfigMergesUpdatedDefaultsWithUserCustomRules(t *testing.T) {
 
 	// 模拟下一次模块更新：新版本在默认 route.rules 中新增内置规则、在默认 local/direct.json 中新增规则；
 	// 同时用户在 local/direct.json 里也有自己写的规则 -> 两者应合并共存。
-	userLocalDirect := filepath.Join(paths.SingBoxLocalRulesDir(layout.SingBoxDir()), "direct.json")
+	userLocalDirect := filepath.Join(filepath.Join(layout.SingBoxDir(), "rules", "local"), "direct.json")
+	if err := os.MkdirAll(filepath.Dir(userLocalDirect), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(userLocalDirect, []byte(`{"version":1,"rules":[{"domain_suffix":["user-home.lan"]}]}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	defLocalDirect := filepath.Join(defaultsDir, "singbox", "rules", "local", "direct.json")
+	if err := os.MkdirAll(filepath.Dir(defLocalDirect), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(defLocalDirect, []byte(`{"version":1,"rules":[{"domain_suffix":["module-added.cn"]}]}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

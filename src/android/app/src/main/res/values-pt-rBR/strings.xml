@@ -82,7 +82,6 @@
     <string name="dashboard_mode_rule">Regra</string>
     <string name="dashboard_mode_proxy">Proxy</string>
     <string name="dashboard_mode_direct">Direto</string>
-    <string name="dashboard_mode_rule_allow_ads">Regra (permitir anúncios)</string>
     <string name="dashboard_mode_unknown">Modo ativo desconhecido</string>
     <string name="dashboard_current_node">Nó atual</string>
     <string name="dashboard_not_selected">Não selecionado</string>
@@ -259,8 +258,8 @@
     <string name="module_identity_failed">Falha na verificação de identidade do módulo. Toque para reconectar.</string>
     <string name="module_reconnect">Reconectar</string>
     <string name="module_connecting">Conectando…</string>
-    <string name="module_address">Endereço HTTPS local</string>
-    <string name="module_address_invalid">Use um endereço HTTPS de loopback numérico, como https://127.0.0.1:9091</string>
+    <string name="module_address">Endereço HTTP local</string>
+    <string name="module_address_invalid">Use um endereço HTTP de loopback numérico, como http://127.0.0.1:9091</string>
     <string name="no_module_summary">Verifique se o serviço em segundo plano do módulo está em execução. Toque para reconectar.</string>
     <string name="about_source_code">Ver o código-fonte no %1$s&lt;br/&gt;Entre no nosso canal %2$s</string>
     <string name="settings_theme">Aparência</string>
@@ -347,7 +346,6 @@
     <string name="singbox_document_http_clients_summary">Clientes HTTP usados para recursos remotos</string>
     <string name="singbox_document_services">API de serviço</string>
     <string name="singbox_document_services_summary">API de serviço e Painel</string>
-    <string name="singbox_document_source_summary">Arquivo de origem do conjunto de regras local</string>
     <string name="singbox_document_runtime_summary">Gerada automaticamente quando o módulo inicia</string>
     <string name="singbox_document_custom_summary">Seção separada na configuração principal</string>
     <string name="json_format_short">Formatar</string>
@@ -650,7 +648,11 @@
     <string name="routing_delete_action">Excluir regra</string>
     <string name="routing_saving">Salvando…</string>
     <string name="routing_delete_hint">As outras regras permanecerão inalteradas.</string>
-    <string name="routing_raw">Editar o JSON do conjunto de regras</string>
+    <string name="routing_raw">Editar JSON da configuração</string>
+    <string name="routing_invalid_document">Verifique route.rules e dns.rules no editor JSON.</string>
+    <string name="routing_only">Somente rota</string>
+    <string name="routing_sync_dns">Sincronizar domínio</string>
+    <string name="routing_delete_dns">A regra DNS correspondente também será excluída.</string>
     <string name="routing_empty">Nenhuma regra personalizada</string>
     <string name="routing_empty_hint">Adicione uma regra para um app, domínio, endereço IP ou porta.</string>
     <string name="routing_values_count">%1$d valores</string>
@@ -696,7 +698,6 @@
     <string name="routing_error_port">Insira números de porta de 1 a 65535.</string>
     <string name="routing_error_port_range">Use início:fim, com portas de 1 a 65535 e início não maior que o fim.</string>
     <string name="routing_error_package_name">Insira um nome de pacote completo, como com.android.chrome, sem ID de usuário, espaços ou URL.</string>
-    <string name="routing_invalid_document">Este conjunto de regras não pode ser editado como formulário. Verifique sua versão e regras no editor JSON.</string>
     <string name="routing_reload_draft">Descartar rascunho e recarregar</string>
     <string name="policy_node_add_to_groups">Adicionar a grupos de política…</string>
     <string name="policy_node_added">Nó adicionado aos grupos selecionados</string>

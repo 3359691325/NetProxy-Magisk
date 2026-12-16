@@ -11,11 +11,13 @@ import com.fanjv.netproxy.feature.logs.data.IpGeoCache
 import com.fanjv.netproxy.feature.logs.data.LogRepository
 import com.fanjv.netproxy.feature.logs.data.LogType
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
-import com.fanjv.netproxy.feature.routing.model.LocalRuleDocument
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.MAIN_CONFIG
+import com.fanjv.netproxy.feature.routing.model.NativeRules
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
+import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.simpleRule
-import com.fanjv.netproxy.feature.settings.data.ConfigRepository
+import com.fanjv.netproxy.core.config.ConfigRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +42,7 @@ private data class ConnectionSample(
 private const val COMPLETED_RETENTION_MS = 3 * 60 * 1000L
 private const val MAX_COMPLETED_ITEMS = 80
 
-/** 通过 netproxyctl 读取、清理并导出脱敏日志，以及查看实时网络连接并快捷创建规则。 */
+/** 通过 netproxyd 读取、清理并导出脱敏日志，以及查看实时网络连接并快捷创建规则。 */
 internal class LogsViewModel(
     private val repository: LogRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
@@ -389,7 +391,7 @@ internal class LogsViewModel(
     }
 
     fun createQuickRule(
-        target: LocalRuleSet,
+        target: RuleTarget,
         field: RuleField,
         value: String,
         onResult: (success: Boolean, alreadyExists: Boolean, errorMessage: String?) -> Unit,
@@ -408,23 +410,24 @@ internal class LogsViewModel(
         _state.update { it.copy(savingRule = true) }
         viewModelScope.launch {
             try {
-                val snapshot = repo.readSnapshot(target.target)
+                val snapshot = repo.readSnapshot(MAIN_CONFIG)
                 val document = withContext(Dispatchers.Default) {
-                    LocalRuleDocument.parse(snapshot.content, nativeRoute = target == LocalRuleSet.Policy)
+                    NativeRules.parse(snapshot.content)
                 }
                 val exists = document.rules.any { element ->
-                    val simple = element.simpleRule()
-                    simple != null && simple.field == field && trimmed in simple.values
+                    val parsed = element.policyRule()
+                    parsed != null && parsed.first == target.tag && parsed.second.field == field && trimmed in parsed.second.values
                 }
                 if (exists) {
                     _state.update { it.copy(savingRule = false) }
                     onResult(true, true, null)
                     return@launch
                 }
+                val newRule = field.policyRule(trimmed, target.tag)
                 val updated = withContext(Dispatchers.Default) {
-                    document.replace(index = null, rule = field.rule(trimmed)).content()
+                    document.change(index = null, rule = newRule, sync = document.canSync(null, newRule)).content()
                 }
-                repo.apply(target.target, updated, snapshot.revision)
+                repo.apply(MAIN_CONFIG, updated, snapshot.revision)
                 _state.update { it.copy(savingRule = false) }
                 onResult(true, false, null)
             } catch (error: Exception) {

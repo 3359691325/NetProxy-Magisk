@@ -51,10 +51,10 @@ const targetCoreStaticConfig = `{
   }
 }`
 
-func TestDefaultDNSTargetCoreWithLocalRoutingRules(t *testing.T) {
+func TestDefaultDNSTargetCoreWithNativeRoutingRules(t *testing.T) {
 	core := targetCoreBinary(t)
 	content := targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "singbox", "config.json"))
-	for _, tag := range []string{"proxy", "direct", "block"} {
+	for _, tag := range []string{"Proxy", "direct", "block"} {
 		for _, rule := range []string{
 			`{"ip_cidr":["192.168.10.0/24","2001:db8::/32"]}`,
 			`{"domain_suffix":["example.com"]}`,
@@ -75,22 +75,22 @@ func TestDefaultDNSTargetCoreWithLocalRoutingRules(t *testing.T) {
 				for _, set := range route.RuleSet {
 					for _, name := range set.Tag {
 						entry := map[string]any{"type": "inline", "tag": name, "rules": []any{map[string]string{"domain": "example.invalid"}}}
-						if slices.Contains([]string{"proxy", "direct", "block"}, name) {
-							path := filepath.Join(directory, name+".json")
-							rules := `{"version":1,"rules":[]}`
-							if name == tag {
-								rules = `{"version":1,"rules":[` + rule + `]}`
-							}
-							targetCoreWrite(t, path, []byte(rules))
-							entry = map[string]any{"type": "local", "tag": name, "format": "source", "path": path}
-						}
 						ruleSets = append(ruleSets, entry)
 					}
+				}
+				var userRule map[string]any
+				if err := json.Unmarshal([]byte(rule), &userRule); err != nil {
+					t.Fatal(err)
+				}
+				if tag == "block" {
+					userRule["action"] = "reject"
+				} else {
+					userRule["outbound"] = tag
 				}
 				// 保留完整默认 DNS，只移除设备入站并用匿名本地规则替代远程下载。
 				document := map[string]any{
 					"dns": config["dns"], "log": map[string]any{"output": "stderr", "level": "info"},
-					"route": map[string]any{"rule_set": ruleSets, "default_domain_resolver": route.DefaultDomainResolver},
+					"route": map[string]any{"rules": []any{userRule}, "rule_set": ruleSets, "default_domain_resolver": route.DefaultDomainResolver},
 					"outbounds": []map[string]any{
 						{"type": "socks", "tag": "Proxy", "server": "127.0.0.1", "server_port": 1},
 						{"type": "direct", "tag": "direct"},
@@ -255,7 +255,7 @@ func targetCoreFixture(t *testing.T, core string, content []byte) (Options, map[
 	options := NewOptions(root)
 	options.SingBoxPath = core
 	options.StateFile = filepath.Join(root, "state", "service.json")
-	options.WorkerPIDFile = filepath.Join(root, "state", "worker.pid")
+	options.WorkerPIDFile = filepath.Join(root, "state", "daemon.pid")
 	options.ProgressDir = filepath.Join(root, "state", "subscriptions")
 	options.WiFiStateFile = filepath.Join(root, "state", "wifi_state")
 	options.Telemetry = nil
@@ -499,7 +499,7 @@ func TestInboundTargetCoreCheck(t *testing.T) {
 			case "ebpf-default":
 				content = []byte(testInboundConfig)
 			case "tun-default":
-				content = targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "inbound", "inbound.json"))
+				content = targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "singbox", "inbound.json"))
 			default:
 				content = targetCoreRead(t, filepath.Join("..", "inbound", "testdata", fixture.name+".json"))
 			}

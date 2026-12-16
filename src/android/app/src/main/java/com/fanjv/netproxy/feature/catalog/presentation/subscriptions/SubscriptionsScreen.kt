@@ -115,7 +115,6 @@ internal fun SubscriptionsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
     var showAddActions by remember { mutableStateOf(false) }
     var addNode by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
@@ -159,7 +158,6 @@ internal fun SubscriptionsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.resources),
                     scrollBehavior = scrollBehavior,
                     actions = {

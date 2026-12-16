@@ -54,7 +54,7 @@ import com.fanjv.netproxy.feature.logs.data.ConnectionFormatters
 import com.fanjv.netproxy.feature.logs.data.IpGeoCache
 import com.fanjv.netproxy.feature.logs.data.ConnectionRouteKind
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -643,14 +643,14 @@ internal fun QuickRuleDialog(
     item: NetworkConnectionItem?,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (target: LocalRuleSet, field: RuleField, value: String) -> Unit,
+    onConfirm: (target: RuleTarget, field: RuleField, value: String) -> Unit,
 ) {
     val options = remember(item) {
         item?.let(ConnectionFormatters::buildQuickRuleOptions).orEmpty()
     }
     var selectedTarget by remember(item) {
         mutableStateOf(
-            if (item?.routeKind == ConnectionRouteKind.NODE) LocalRuleSet.Direct else LocalRuleSet.Proxy
+            if (item?.routeKind == ConnectionRouteKind.NODE) RuleTarget.Direct else RuleTarget.Proxy
         )
     }
     var selectedOptionIndex by remember(item) { mutableIntStateOf(0) }
@@ -713,23 +713,23 @@ internal fun QuickRuleDialog(
             ) {
                 RuleTargetChoice(
                     label = stringResource(R.string.connections_quick_rule_proxy),
-                    selected = selectedTarget == LocalRuleSet.Proxy,
+                    selected = selectedTarget == RuleTarget.Proxy,
                     enabled = !saving,
-                    onClick = { selectedTarget = LocalRuleSet.Proxy },
+                    onClick = { selectedTarget = RuleTarget.Proxy },
                     modifier = Modifier.weight(1f),
                 )
                 RuleTargetChoice(
                     label = stringResource(R.string.connections_quick_rule_direct),
-                    selected = selectedTarget == LocalRuleSet.Direct,
+                    selected = selectedTarget == RuleTarget.Direct,
                     enabled = !saving,
-                    onClick = { selectedTarget = LocalRuleSet.Direct },
+                    onClick = { selectedTarget = RuleTarget.Direct },
                     modifier = Modifier.weight(1f),
                 )
                 RuleTargetChoice(
                     label = stringResource(R.string.connections_quick_rule_block),
-                    selected = selectedTarget == LocalRuleSet.Block,
+                    selected = selectedTarget == RuleTarget.Block,
                     enabled = !saving,
-                    onClick = { selectedTarget = LocalRuleSet.Block },
+                    onClick = { selectedTarget = RuleTarget.Block },
                     modifier = Modifier.weight(1f),
                 )
             }

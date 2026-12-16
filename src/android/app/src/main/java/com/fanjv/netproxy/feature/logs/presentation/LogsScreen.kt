@@ -73,7 +73,7 @@ import com.fanjv.netproxy.feature.logs.data.LogLevel
 import com.fanjv.netproxy.feature.logs.data.LogType
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
 import com.fanjv.netproxy.feature.logs.data.OutboundFlow
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -236,8 +236,6 @@ internal fun LogsScreen(
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     fun shareLogs() {
         scope.launch {
@@ -329,7 +327,6 @@ internal fun LogsScreen(
             topBar = {
                 BlurredBar(backdrop) {
                     TopAppBar(
-                        color = barColor,
                         title = stringResource(R.string.logs),
                         navigationIcon = {
                             BackIconButton(onClick = onBack)
@@ -524,10 +521,10 @@ internal fun LogsScreen(
         onDismiss = { quickRuleTarget = null },
         onConfirm = { targetSet, field, value ->
             val policyLabel = when (targetSet) {
-                LocalRuleSet.Proxy -> ruleProxyLabel
-                LocalRuleSet.Direct -> ruleDirectLabel
-                LocalRuleSet.Block -> ruleBlockLabel
-                LocalRuleSet.Policy -> targetSet.tag
+                RuleTarget.Proxy -> ruleProxyLabel
+                RuleTarget.Direct -> ruleDirectLabel
+                RuleTarget.Block -> ruleBlockLabel
+                RuleTarget.Policy -> targetSet.tag
             }
             viewModel.createQuickRule(targetSet, field, value) { success, alreadyExists, errorMessage ->
                 quickRuleTarget = null
@@ -612,7 +609,6 @@ fun LogItemCard(item: LogItem, type: LogType) {
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-
             if (!service && item.outboundFlow != null) {
                 OutboundFlowView(flow = item.outboundFlow)
             } else {
@@ -846,7 +842,6 @@ fun OutboundFlowView(flow: OutboundFlow) {
         }
 
         Spacer(modifier = Modifier.height(6.dp))
-
         val outboundTone = when (flow.outbound.lowercase()) {
             "direct" -> LogBadgeTone.SUCCESS
             "block", "reject" -> LogBadgeTone.ERROR

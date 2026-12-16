@@ -69,7 +69,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -87,7 +86,6 @@ import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxConfigViewModel
-import com.fanjv.netproxy.feature.kernel.presentation.SingBoxDocumentCategory
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxDocumentSaveResult
 import com.fanjv.netproxy.feature.kernel.presentation.documentTitle
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
@@ -103,7 +101,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import com.fanjv.netproxy.core.ui.component.AppBarButton as IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import com.fanjv.netproxy.core.ui.component.AppSmallTopAppBar as SmallTopAppBar
+import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.fanjv.netproxy.core.ui.component.chromeIcon
@@ -177,8 +175,6 @@ internal fun SingBoxJsonEditScreen(
     val document = configState.documents.firstOrNull { it.id == documentId }
     val displayFilename = document?.let { documentTitle(it) } ?: documentId.substringAfterLast('/')
     val isEditable = document?.editable ?: !documentId.startsWith("runtime/")
-    val usesRootSchema = document?.category != SingBoxDocumentCategory.LocalRule &&
-            !documentId.startsWith("singbox/rules/local/")
 
     LaunchedEffect(documentId) {
         if (configState.documents.isEmpty()) viewModel.refreshDocuments()
@@ -229,14 +225,14 @@ internal fun SingBoxJsonEditScreen(
         saveFailureDetail = ""
         showSaveFailureDialog = false
     }
-    LaunchedEffect(documentVersion, hasLoaded, isSaving, usesRootSchema, schemaValidator) {
+    LaunchedEffect(documentVersion, hasLoaded, isSaving, schemaValidator) {
         validation = null
         showSchemaIssuesDialog = false
         if (!hasLoaded || isSaving) return@LaunchedEffect
 
         delay(VALIDATION_DEBOUNCE_MS)
         val text = controller.getText()
-        val result = validateEditorJson(text, schemaValidator.takeIf { usesRootSchema }, schemaText)
+        val result = validateEditorJson(text, schemaValidator, schemaText)
         ensureActive()
         if (controller.documentVersion != documentVersion) return@LaunchedEffect
         validation = result
@@ -318,8 +314,7 @@ internal fun SingBoxJsonEditScreen(
                     validation = SingBoxSchemaValidationResult.Invalid(listOf(jsonSyntaxIssue(text, error, schemaText)))
                     return@launch
                 }
-                val validationResult = if (usesRootSchema) schemaValidator.validate(text, parsed)
-                    else SingBoxSchemaValidationResult.Valid
+                val validationResult = schemaValidator.validate(text, parsed)
                 ensureActive()
                 if (controller.documentVersion != version) return@launch
                 validation = validationResult
@@ -363,7 +358,6 @@ internal fun SingBoxJsonEditScreen(
     )
 
     val backdrop = rememberBlurBackdrop()
-    val barColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
     val editorScroll = remember(documentId) { mutableFloatStateOf(0f) }
     val editorContentOffset = remember(editorScroll) { { -editorScroll.floatValue } }
     val palette = MiuixTheme.colorScheme
@@ -405,12 +399,12 @@ internal fun SingBoxJsonEditScreen(
             if (compactInput) {
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)))
             } else BlurredBar(backdrop) {
-                SmallTopAppBar(
+                TopAppBar(
+                    compact = true,
                     title = displayFilename,
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                     contentOffset = if (isVisualMode) ({ 0f }) else editorContentOffset,
                     subtitle = if (hasLoaded && !isEditable) stringResource(R.string.json_editor_read_only) else "",
-                    color = barColor,
                     navigationIcon = { BackIconButton(onClick = ::requestBack) },
                     actions = {
                         if (hasLoaded) {
@@ -539,7 +533,7 @@ internal fun SingBoxJsonEditScreen(
                             bottomContentInset = toolbarInset,
                             compactSearch = compactInput || window.containerSize.height < with(density) { 420.dp.roundToPx() },
                             completionProvider = completionProvider.takeIf {
-                                usesRootSchema && !isExiting
+                                !isExiting
                             },
                             highlighter = highlighter,
                             topContentInset = innerPadding.calculateTopPadding(),
@@ -596,7 +590,7 @@ internal fun SingBoxJsonEditScreen(
                     ),
                     EditorAction(
                         label = stringResource(R.string.json_completion_short),
-                        enabled = toolbarEnabled && isEditable && usesRootSchema,
+                        enabled = toolbarEnabled && isEditable,
                         onClick = controller::openCompletion,
                     ),
                     EditorAction(
@@ -767,7 +761,7 @@ private fun EditorActionBar(
 ) {
     GlassFloatingToolbar(modifier = modifier.fillMaxWidth(), backdrop = backdrop) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             actions.forEach { action ->
                 top.yukonga.miuix.kmp.basic.IconButton(

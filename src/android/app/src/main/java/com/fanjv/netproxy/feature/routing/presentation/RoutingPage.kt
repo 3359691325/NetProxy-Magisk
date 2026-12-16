@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -30,7 +29,7 @@ import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
-import com.fanjv.netproxy.feature.routing.model.LocalRuleSet
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.RuleInputError
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -56,7 +55,6 @@ internal fun RoutingPage(
             BlurredBar(backdrop) {
                 AdaptiveTopAppBar(
                     title = title,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
                     navigationIcon = { BackIconButton(onClick = onBack) },
                     scrollBehavior = scroll,
                     actions = actions,
@@ -106,11 +104,11 @@ internal fun RoutingError(
     )
 }
 
-internal fun LocalRuleSet.title(): Int = when (this) {
-    LocalRuleSet.Proxy -> R.string.routing_proxy
-    LocalRuleSet.Direct -> R.string.routing_direct
-    LocalRuleSet.Block -> R.string.routing_block
-    LocalRuleSet.Policy -> R.string.routing_policy_target
+internal fun RuleTarget.title(): Int = when (this) {
+    RuleTarget.Proxy -> R.string.routing_proxy
+    RuleTarget.Direct -> R.string.routing_direct
+    RuleTarget.Block -> R.string.routing_block
+    RuleTarget.Policy -> R.string.routing_policy_target
 }
 
 internal fun RuleField.title(): Int = when (this) {

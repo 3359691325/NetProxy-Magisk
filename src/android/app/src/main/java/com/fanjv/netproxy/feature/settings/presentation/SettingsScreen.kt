@@ -79,8 +79,6 @@ internal fun SettingsScreen(
 
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
     LifecycleResumeEffect(isActive, available) {
         viewModel.setVisible(isActive && available)
@@ -91,7 +89,6 @@ internal fun SettingsScreen(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    color = barColor,
                     title = stringResource(R.string.settings),
                     scrollBehavior = scrollBehavior
                 )
