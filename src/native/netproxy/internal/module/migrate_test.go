@@ -1,12 +1,14 @@
 package module
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/config"
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/apiconfig"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
 )
@@ -463,5 +465,45 @@ func TestMigrateConfigMergesUpdatedDefaultsWithUserCustomRules(t *testing.T) {
 		if !strings.Contains(string(finalLocalDirect), want) {
 			t.Fatalf("merged local direct.json missing %s:\n%s", want, string(finalLocalDirect))
 		}
+	}
+}
+
+func TestMigrateConfigUpgradesLegacyTLSAPIConfig(t *testing.T) {
+	moduleDir, defaultsDir := setupMigrateFixture(t)
+	layout := paths.New(moduleDir)
+
+	legacySecret := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	legacyAPI := fmt.Sprintf(`{"listen":"127.0.0.1:9091","secret":%q,"certificate":"-----BEGIN CERTIFICATE-----\nOLD\n-----END CERTIFICATE-----","private_key":"-----BEGIN PRIVATE KEY-----\nOLD\n-----END PRIVATE KEY-----"}`, legacySecret)
+	if err := os.WriteFile(layout.APIConfig(), []byte(legacyAPI), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apiconfig.Load(layout.APIConfig()); err == nil {
+		t.Fatalf("expected legacy api.json to fail apiconfig.Load before migration")
+	}
+
+	notice, err := MigrateConfig(t.Context(), MigrateConfigOptions{
+		ModuleDir:     moduleDir,
+		DefaultsDir:   defaultsDir,
+		SkipCoreCheck: true,
+	})
+	if err != nil {
+		t.Fatalf("MigrateConfig failed: %v", err)
+	}
+	loaded, err := apiconfig.Load(layout.APIConfig())
+	if err != nil {
+		t.Fatalf("migrated api.json failed apiconfig.Load: %v", err)
+	}
+	if loaded.Listen != "127.0.0.1:9091" || loaded.Secret != legacySecret {
+		t.Fatalf("unexpected migrated api config: %+v", loaded)
+	}
+	found := false
+	for _, c := range notice.Changes {
+		if c.File == "config/api.json" && c.Action == "updated" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected config/api.json migration change, got %+v", notice.Changes)
 	}
 }

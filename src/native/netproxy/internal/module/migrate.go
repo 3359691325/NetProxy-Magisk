@@ -3,6 +3,8 @@ package module
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/apiconfig"
 	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/config"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/inbound"
 	"github.com/Fanju6/NetProxy-Magisk/src/native/netproxy/internal/paths"
@@ -68,6 +71,12 @@ func MigrateConfig(ctx context.Context, opts MigrateConfigOptions) (ConfigMigrat
 	}
 	layout := paths.New(opts.ModuleDir)
 	var changes []ConfigMigrationChange
+
+	apiChanges, err := migrateAPIConfig(layout.APIConfig())
+	if err != nil {
+		return ConfigMigrationNotice{}, err
+	}
+	changes = append(changes, apiChanges...)
 
 	moduleChanges, err := migrateModuleConfig(
 		layout.ModuleConfig(),
@@ -1875,3 +1884,86 @@ func readModulePropVersion(path string) string {
 
 // 供编译期确保 slices 已引入。
 var _ = slices.Contains[[]string, string]
+
+func migrateAPIConfig(targetPath string) ([]ConfigMigrationChange, error) {
+	const relFile = "config/api.json"
+	if _, err := os.Lstat(targetPath); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	if _, err := apiconfig.Load(targetPath); err == nil {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(targetPath)
+	if err != nil {
+		return nil, err
+	}
+	listen := apiconfig.DefaultListen
+	secret := ""
+	allowOrigins := []string{}
+	var removedFields []string
+	if parsed, perr := parseJSONObjectMap(raw); perr == nil {
+		if v, ok := parsed["listen"].(string); ok && strings.TrimSpace(v) != "" {
+			listen = strings.TrimSpace(v)
+		}
+		if v, ok := parsed["secret"].(string); ok {
+			candidate := strings.ToLower(strings.TrimSpace(v))
+			if decoded, derr := hex.DecodeString(candidate); derr == nil && len(decoded) == 32 {
+				secret = candidate
+			}
+		}
+		if arr, ok := parsed["allow_origins"].([]any); ok {
+			for _, item := range arr {
+				if origin, ok := item.(string); ok && strings.TrimSpace(origin) != "" {
+					allowOrigins = append(allowOrigins, strings.TrimSpace(origin))
+				}
+			}
+		}
+		for _, k := range sortedMapKeys(parsed) {
+			if k != "listen" && k != "secret" && k != "allow_origins" {
+				removedFields = append(removedFields, k)
+			}
+		}
+	}
+	if secret == "" {
+		var random [32]byte
+		if _, err := rand.Read(random[:]); err != nil {
+			return nil, err
+		}
+		secret = hex.EncodeToString(random[:])
+	}
+	migrated := apiconfig.Config{
+		Listen:       listen,
+		Secret:       secret,
+		AllowOrigins: allowOrigins,
+	}
+	if err := migrated.Validate(); err != nil {
+		migrated.Listen = apiconfig.DefaultListen
+		migrated.AllowOrigins = []string{}
+		if err := migrated.Validate(); err != nil {
+			var random [32]byte
+			if _, rerr := rand.Read(random[:]); rerr != nil {
+				return nil, rerr
+			}
+			migrated.Secret = hex.EncodeToString(random[:])
+		}
+	}
+	encoded, err := json.Marshal(migrated, json.Deterministic(true))
+	if err != nil {
+		return nil, err
+	}
+	if err := writeParentAndFile(targetPath, append(encoded, '\n')); err != nil {
+		return nil, err
+	}
+	reason := "已自动迁移旧版管理接口配置至新版 HTTP + Bearer 格式"
+	if len(removedFields) > 0 {
+		reason = fmt.Sprintf("已移除旧版管理接口字段（%s）并迁移至新版 HTTP + Bearer 格式", strings.Join(removedFields, "、"))
+	}
+	return []ConfigMigrationChange{{
+		File:   relFile,
+		Field:  "(API 配置)",
+		Action: "updated",
+		Reason: reason,
+	}}, nil
+}

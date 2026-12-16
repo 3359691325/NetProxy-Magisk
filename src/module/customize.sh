@@ -548,8 +548,13 @@ print_title "安装模块"
 ui_print "  安装完成前请勿修改模块配置、节点或订阅"
 synchronize_user_data && set_permissions || { print_error "保留用户数据或权限设置失败"; exit 1; }
 if [ "${BOOTMODE:-false}" = true ]; then
-  NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyd" check > "$INSTALL_TMP/check.log" 2>&1 \
-    || { print_error "配置检查失败，未替换当前模块；请检查安装模式与当前配置"; exit 1; }
+  if ! NETPROXY_MODULE_DIR="$MODPATH" "$MODPATH/bin/netproxyd" check > "$INSTALL_TMP/check.log" 2>&1; then
+    print_error "配置检查失败，未替换当前模块；请检查安装模式与当前配置"
+    if [ -s "$INSTALL_TMP/check.log" ]; then
+      ui_print "  错误详情: $(head -n 3 "$INSTALL_TMP/check.log" | tr '\n' ' ')"
+    fi
+    exit 1
+  fi
   print_ok "模块配置检查通过"
 fi
 
