@@ -4,7 +4,13 @@
 
 目录见 [README](README.md) 的「源码结构」。协作与编码约定见 [AGENTS.md](AGENTS.md)；涉及跨组件行为时查阅[架构与契约](ARCHITECTURE.md)的对应章节，Android 内部分层见 [Android 架构](src/android/ARCHITECTURE.md)。
 
-Android 管理器通过模块 HTTP API 的 `schema=1` JSON 契约访问模块。修改命令字段、错误码或状态语义时，必须同步检查原生组件、Shell 和 Android 调用方。
+修改 HTTP 或 SSE 时，同步更新 [OpenAPI](docs/public/openapi.json)、Go 实现和 Android 调用方。仓库根目录运行 `npm ci --prefix docs` 后执行 `node docs/scripts/check-api.mjs --go`，核对路由、请求、响应和事件。
+
+## sing-box 内核
+
+Android arm64 的 netproxyd 与 sing-box 共用 [go.mod](src/native/netproxy/go.mod) 指定的 Go 1.27.5 和 [资源清单](.github/resources.json) 的 `androidGo` 配置：NDK r30（30.0.16248370）、API 30、`CGO_ENABLED=1`。内核标签取自 `singBox.buildTags`，已移除 `with_tailscale`。上游 Schema 仍可能列出未编译的功能。
+
+更新工作流按上游标签构建。只变更工具链或标签时，可手动勾选 `rebuild` 重编最新匹配版本。通过 `go version -m src/module/bin/sing-box` 核对 Go、CGO 和标签，通过 NDK 的 `llvm-readelf -n` 核对 Android API 与 NDK 标识。
 
 ## 提交前
 

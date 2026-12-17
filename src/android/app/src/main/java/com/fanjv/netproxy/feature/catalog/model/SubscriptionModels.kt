@@ -13,13 +13,13 @@ internal data class SubscriptionEditorState(
     val hwid: String = "",
     @SerialName("custom_headers") val customHeaders: JsonObject = JsonObject(emptyMap()),
     @SerialName("auto_update") val autoUpdate: Boolean = true,
-    @SerialName("update_interval") val updateInterval: Long = 86400,
+    @SerialName("update_interval_seconds") val updateInterval: Long = 86400,
     @SerialName("interval_source") val intervalSource: String = "default",
     @SerialName("update_via_proxy") val updateViaProxy: String = "auto",
     val include: String = "",
     val exclude: String = "",
     @SerialName("allow_insecure") val allowInsecure: Boolean = false,
-    val timeout: Int = 60
+    @SerialName("download_timeout_seconds") val timeout: Int = 60
 )
 
 internal data class SubscriptionDraft(
@@ -35,15 +35,5 @@ internal data class SubscriptionDraft(
     val exclude: String = "",
     val allowInsecure: Boolean = false,
     val timeoutSeconds: Int = 60
-)
-
-@Serializable
-internal data class SubscriptionHistoryEntry(
-    @SerialName("at") val time: String = "",
-    val ok: Boolean = true,
-    val code: String = "",
-    val message: String = "",
-    @SerialName("node_count") val nodeCount: Int? = null,
-    val revision: Long? = null
 )
 

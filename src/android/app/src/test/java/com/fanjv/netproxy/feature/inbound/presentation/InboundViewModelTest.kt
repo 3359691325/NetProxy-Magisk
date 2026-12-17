@@ -75,7 +75,7 @@ class InboundViewModelTest {
                     if (diagnosticFailure != null) throw ModuleApiException("ebpf.unsupported", "预检未通过", data)
                     output(data.toString())
                 }
-                args.path == "/config" && args.method == "GET" -> {
+                args.path.startsWith("/configs/") && args.method == "GET" -> {
                     if (args.target == "singbox/config.json") {
                         choicesGate?.let {
                             choicesEntered.complete(Unit)
@@ -95,7 +95,7 @@ class InboundViewModelTest {
                     }
                     output(JsonObject(mapOf("content" to JsonPrimitive(content), "revision" to JsonPrimitive(configRevision(args.target)))).toString())
                 }
-                args.path == "/config" && args.method == "PUT" -> {
+                args.path.startsWith("/configs/") && args.method == "PUT" -> {
                     onApply()
                     if (failure != null || args.text("revision") != configRevision(args.target)) ModuleHttpResponse(409, """{"schema":1,"ok":false,"code":"${failure ?: "config.conflict"}","message":"failed"}""")
                     else {
@@ -131,7 +131,7 @@ class InboundViewModelTest {
         val revision = configRevision("inbound/ipv6")
         vm.setField("udp_timeout", JsonPrimitive("5m"))
         vm.setIPv6(false); vm.idle()
-        val edits = calls.filter { it.path == "/config" && it.method == "PUT" }
+        val edits = calls.filter { it.path.startsWith("/configs/") && it.method == "PUT" }
         assertEquals(listOf("inbound/ebpf", "inbound/ipv6"), edits.map { it.target })
         assertEquals(revision, edits.last().text("revision"))
         assertEquals(Json.parseToJsonElement("""{"ipv6":false}"""), Json.parseToJsonElement(edits.last().text("content")!!))
@@ -189,12 +189,12 @@ class InboundViewModelTest {
         vm.setField("udp_timeout", JsonPrimitive("5m"))
         vm.setRootPolicy("exclude"); vm.idle()
         assertEquals(listOf("inbound/ebpf", "inbound/root_policy"),
-            calls.filter { it.path == "/config" && it.method == "PUT" }.map { it.target })
+            calls.filter { it.path.startsWith("/configs/") && it.method == "PUT" }.map { it.target })
         assertEquals("exclude", vm.state.value.snapshot!!.rootPolicy)
         assertEquals("ebpf", vm.state.value.backend)
         assertFalse(vm.state.value.hasPendingChanges)
         vm.setRootPolicy("exclude"); vm.idle()
-        assertEquals(2, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         running = false
         vm.requestBackend("tun"); vm.idle()
         assertEquals("tun", vm.state.value.backend)
@@ -213,7 +213,7 @@ class InboundViewModelTest {
         assertEquals("root_policy", draft.partition)
         assertEquals("include", kotlinx.serialization.json.Json.parseToJsonElement(draft.snapshot.content).jsonObject.textAt("root_policy"))
         vm.setRootPolicy("exclude")
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun confirmedRootPolicySurvivesPageScopeDisposal() = runBlocking {
@@ -223,7 +223,7 @@ class InboundViewModelTest {
             vm.refresh(); vm.loaded()
             vm.setRootPolicy("include"); pageScope.cancel()
             withTimeout(5_000) { vm.state.first { !it.isSaving && it.snapshot!!.rootPolicy == "include" } }
-            assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+            assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         } finally { pageScope.cancel() }
     }
 
@@ -240,9 +240,9 @@ class InboundViewModelTest {
             assertEquals(listOf("failed"), errors)
             assertEquals("5m", vm.state.value.native.textAt("udp_timeout"))
             assertTrue(vm.state.value.hasPendingChanges)
-            assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+            assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
             vm.requestFlush()
-            assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+            assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         } finally { pageScope.cancel() }
     }
 
@@ -254,14 +254,14 @@ class InboundViewModelTest {
         vm.refresh()
         assertEquals("5m", vm.state.value.native.textAt("udp_timeout"))
         assertTrue(vm.state.value.hasPendingChanges)
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
         assertTrue(vm.flush())
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         vm.setField("udp_timeout", JsonPrimitive("3m"))
         vm.setField("udp_timeout", JsonPrimitive("5m"))
         assertFalse(vm.state.value.hasPendingChanges)
         assertTrue(vm.flush())
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun confirmedBackendSwitchSurvivesPageDisposalAndReportsFailure() = runBlocking {
@@ -278,7 +278,7 @@ class InboundViewModelTest {
             assertEquals(listOf("failed"), errors)
             assertEquals("ebpf", vm.state.value.backend)
             assertEquals("backend", vm.state.value.draftForReview()!!.partition)
-            assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+            assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         } finally { pageScope.cancel() }
     }
 
@@ -309,7 +309,7 @@ class InboundViewModelTest {
             assertTrue(ebpf.contains("5m"))
             assertEquals("ebpf", backend)
             assertNull(vm.state.value.pendingBackend)
-            assertFalse(calls.any { it.path == "/config" && it.method == "PUT" && it.target == "inbound/backend" })
+            assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" && it.target == "inbound/backend" })
         } finally { pageScope.cancel() }
     }
 
@@ -325,7 +325,7 @@ class InboundViewModelTest {
         assertTrue(vm.state.value.hasPendingChanges)
         assertTrue(vm.flush())
         assertTrue(ebpf.contains("off"))
-        assertEquals(2, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun failedSaveAfterRevertingDraftStillBlocksNavigationAndAutomaticRefresh() = runBlocking {
@@ -339,9 +339,9 @@ class InboundViewModelTest {
         assertNull(vm.state.value.draft)
         assertFalse(vm.state.value.canReviewDraft)
         assertTrue(vm.state.value.requiresReload)
-        val reads = calls.count { it.path == "/config" && it.method == "GET" }
+        val reads = calls.count { it.path.startsWith("/configs/") && it.method == "GET" }
         vm.refresh()
-        assertEquals(reads, calls.count { it.path == "/config" && it.method == "GET" })
+        assertEquals(reads, calls.count { it.path.startsWith("/configs/") && it.method == "GET" })
         assertEquals(originalRevision, vm.state.value.snapshot!!.partitions.getValue("ebpf").revision)
         failure = null
         vm.discardAndReload(); vm.loaded()
@@ -359,7 +359,7 @@ class InboundViewModelTest {
         assertFalse(vm.state.value.hasPendingChanges)
         vm.confirmBackendSwitch(); vm.idle()
         assertEquals(listOf("inbound/ebpf", "inbound/backend"),
-            calls.filter { it.path == "/config" && it.method == "PUT" }.map { it.target })
+            calls.filter { it.path.startsWith("/configs/") && it.method == "PUT" }.map { it.target })
         assertEquals("tun", vm.state.value.backend)
     }
 
@@ -373,14 +373,14 @@ class InboundViewModelTest {
         assertTrue(vm.state.value.requiresReload)
         assertTrue(vm.state.value.draftForReview()!!.snapshot.content.contains("5m"))
         assertFalse(calls.any { it.path == "/service/restart" })
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun revertingDuringSaveIsAppliedAfterConfirmationWithoutFlicker() = runBlocking {
         val vm = viewModel(this)
         vm.refresh(); vm.loaded()
         onApply = {
-            if (calls.count { it.path == "/config" && it.method == "PUT" } == 1) {
+            if (calls.count { it.path.startsWith("/configs/") && it.method == "PUT" } == 1) {
                 vm.setField("udp_timeout", JsonPrimitive("3m"))
                 assertEquals("3m", vm.state.value.native.textAt("udp_timeout"))
             }
@@ -389,25 +389,25 @@ class InboundViewModelTest {
         assertTrue(vm.flush())
         assertEquals("3m", vm.state.value.native.textAt("udp_timeout"))
         assertTrue(ebpf.contains("3m"))
-        assertEquals(2, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun backgroundSaveKeepsLaterForegroundEditsUntilNextLeave() = runBlocking {
         val vm = viewModel(this)
         vm.refresh(); vm.loaded()
         onApply = {
-            if (calls.count { it.path == "/config" && it.method == "PUT" } == 1) {
+            if (calls.count { it.path.startsWith("/configs/") && it.method == "PUT" } == 1) {
                 vm.setField("local.dns_mode", JsonPrimitive("off"))
             }
         }
         vm.setField("udp_timeout", JsonPrimitive("5m")); vm.requestFlush()
         withTimeout(5_000) { vm.state.first { !it.isSaving } }
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         assertTrue(ebpf.contains("respect_policy"))
         assertTrue(vm.state.value.hasPendingChanges)
         assertTrue(vm.flush())
         assertTrue(ebpf.contains("off"))
-        assertEquals(2, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun diagnosticsInBothBackendsUseReadableContentWithoutChangingService() = runBlocking {
@@ -500,14 +500,14 @@ class InboundViewModelTest {
             assertEquals("ebpf", vm.state.value.applyingField)
             assertTrue(vm.state.value.hasConfiguration)
             assertTrue(vm.state.value.editable)
-            if (calls.count { it.path == "/config" && it.method == "PUT" } == 1) {
+            if (calls.count { it.path.startsWith("/configs/") && it.method == "PUT" } == 1) {
                 vm.setField("local.dns_mode", JsonPrimitive("hijack"))
             }
         }
         vm.setField("local.dns_mode", JsonPrimitive("off"))
         vm.idle()
         assertNull(vm.state.value.applyingField)
-        assertEquals(2, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         assertEquals("hijack", vm.state.value.native.getValue("local").jsonObject.textAt("dns_mode"))
         vm.requestBackend("tun")
         withTimeout(5_000) { vm.state.first { it.pendingBackend != null } }
@@ -550,7 +550,7 @@ class InboundViewModelTest {
         vm.requestBackend("tun")
         withTimeout(5_000) { vm.state.first { it.pendingBackend == "tun" } }
         assertEquals("ebpf", vm.state.value.backend)
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
         vm.cancelBackendSwitch()
         assertNull(vm.state.value.pendingBackend)
         vm.requestBackend("tun")
@@ -575,7 +575,7 @@ class InboundViewModelTest {
         assertFalse(vm.state.value.editable)
         assertEquals("failed", vm.state.value.error)
         assertNull(vm.state.value.applyingField)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun conflictDoesNotOverwriteOrRetryAndReloadUnblocks() = runBlocking {
@@ -588,9 +588,9 @@ class InboundViewModelTest {
         vm.idle()
         assertEquals(oldContent, ebpf)
         assertTrue(vm.state.value.requiresReload)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         vm.setField("local.dns_mode", JsonPrimitive("hijack"))
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         failure = null
         vm.discardAndReload()
         withTimeout(5_000) { vm.state.first { !it.isLoading && !it.requiresReload } }
@@ -660,7 +660,7 @@ class InboundViewModelTest {
         vm.setField("local.dns_mode", JsonPrimitive("off"), "ebpf", draftRevision)
         assertTrue(vm.state.value.requiresReload)
         assertEquals("config.conflict", vm.state.value.errorCode)
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun applyingConfiguredBackendStillConfirmsWhenActualDiffers() = runBlocking {
@@ -671,7 +671,7 @@ class InboundViewModelTest {
         vm.loaded()
         vm.requestBackend("tun")
         withTimeout(5_000) { vm.state.first { it.pendingBackend == "tun" } }
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
         actualBackendOverride = null
         vm.confirmBackendSwitch()
         vm.idle()
@@ -704,7 +704,7 @@ class InboundViewModelTest {
         vm.loaded()
         assertNull(vm.state.value.snapshot!!.status)
         assertEquals(draft, vm.state.value.failedDraft)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
 
         readFailure = null
         revision++
@@ -715,7 +715,7 @@ class InboundViewModelTest {
         assertFalse(vm.state.value.requiresReload)
         assertNull(vm.state.value.failedDraft)
         assertNotEquals(originalRevision, vm.state.value.snapshot!!.partitions.getValue("backend").revision)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun failedFieldSaveWithUnreadableStatusKeepsCandidateUntilExplicitDiscard() = runBlocking {
@@ -744,7 +744,7 @@ class InboundViewModelTest {
         assertNull(vm.state.value.failedDraft)
         assertNull(vm.state.value.snapshot!!.status)
         assertTrue(vm.state.value.requiresReload)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun successfulNativeWriteWithoutStatusConfirmationIsNotUiSuccess() = runBlocking {
@@ -771,7 +771,7 @@ class InboundViewModelTest {
         assertEquals("tun", vm.state.value.backend)
         assertEquals("tun", vm.state.value.snapshot!!.status!!.activeBackend)
         assertNull(vm.state.value.failedDraft)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun manualRefreshFailureDoesNotReuseReadySnapshot() = runBlocking {
@@ -785,7 +785,7 @@ class InboundViewModelTest {
         assertNull(vm.state.value.snapshot!!.status)
         assertTrue(vm.state.value.requiresReload)
         assertFalse(vm.state.value.editable)
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun backendStatusReadFailureMarksActualUnknownBeforeAnyWrite() = runBlocking {
@@ -799,7 +799,7 @@ class InboundViewModelTest {
         assertTrue(vm.state.value.requiresReload)
         assertFalse(vm.state.value.editable)
         assertNull(vm.state.value.pendingBackend)
-        assertFalse(calls.any { it.path == "/config" && it.method == "PUT" })
+        assertFalse(calls.any { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun failedRestartDoesNotReuseReadySnapshot() = runBlocking {
@@ -840,7 +840,7 @@ class InboundViewModelTest {
         assertEquals(selected.getValue("multi_queue"), updated.getValue("multi_queue"))
         assertEquals(selected.getValue("route_address_set"), updated.getValue("route_address_set"))
         assertEquals("stopped", vm.state.value.snapshot!!.status!!.state)
-        assertEquals(1, calls.count { it.path == "/config" && it.method == "PUT" })
+        assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun multiFieldEditsTrackTheirVisibleSettingAndClearProgress() = runBlocking {

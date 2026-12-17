@@ -89,7 +89,7 @@ internal class PolicyRepository(
 ) {
     suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null, loadNodes = true)
 
-    private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/subscriptions")
+    private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/catalog/groups")
 
     private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>?, loadNodes: Boolean = false): PolicyGroupDocument = coroutineScope {
         // 候选项只供展示；写入仍使用出站分区的 revision，由模块校验最新引用。
@@ -102,16 +102,18 @@ internal class PolicyRepository(
         val outbounds = parsePolicySection(snapshot.content, "outbounds")
         val catalogList = catalog.await()
         val nativeProviderList = nativeProviders.await()
+        val endpointItems = endpoints.await()
         val providerNodes = if (loadNodes && catalogList.any { it.nodeCount > 0 }) client.read<List<CatalogNodeGroup>>("/nodes")
             .filterNot { it.group.runtimeTag in nativeProviderList }
             .associate { item -> item.group.runtimeTag to item.nodes.map { item.group.runtimeTag + "/" + it.tag } }
         else emptyMap()
         PolicyGroupDocument(
             outbounds, snapshot.revision, tag,
-            (outbounds + endpoints.await()).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
+            (outbounds + endpointItems).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
             (nativeProviderList + catalogList.filter { it.nodeCount > 0 }.map { it.runtimeTag })
                 .filter(String::isNotBlank).distinct(),
-            providerNodes,
+            providerNodes = providerNodes,
+            endpoints = endpointItems,
         )
     }
 

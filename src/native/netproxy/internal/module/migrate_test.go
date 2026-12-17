@@ -274,8 +274,8 @@ exit 0
 		t.Fatal(err)
 	}
 	// 在 experimental 中注入废弃字段，同时在 log 中保留用户自定义 level: "debug"。
-	modified := strings.Replace(string(origBytes), `"level": "info"`, `"level": "debug"`, 1)
-	modified = strings.Replace(modified, `"default_mode": "Rule"`, `"default_mode": "Rule", "deprecated_exp_field": true`, 1)
+	modified := strings.Replace(string(origBytes), `"level": "warn"`, `"level": "debug"`, 1)
+	modified = strings.Replace(modified, `"external_controller": "127.0.0.1:9092"`, `"external_controller": "127.0.0.1:9092", "deprecated_exp_field": true`, 1)
 	if err := os.WriteFile(paths.SingBoxConfig(layout.SingBoxDir()), []byte(modified), 0o600); err != nil {
 		t.Fatal(err)
 	}

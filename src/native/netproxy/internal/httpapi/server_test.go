@@ -70,7 +70,7 @@ func TestPreflightRejectsUnknownCapabilities(t *testing.T) {
 
 func TestLANAccess(t *testing.T) {
 	s := resourceFixture(t)
-	s.config.Listen = "0.0.0.0:9091"
+	s.config.Listen = "0.0.0.0:9090"
 	s.config.AllowOrigins = []string{"https://example.org"}
 	for _, tc := range []struct {
 		peer, host, path string
@@ -82,7 +82,7 @@ func TestLANAccess(t *testing.T) {
 		{"203.0.113.1", "192.168.1.2", "info", 403},
 		{"192.168.1.3", "203.0.113.1", "info", 403},
 	} {
-		addr := &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 9091}
+		addr := &net.TCPAddr{IP: net.ParseIP(tc.host), Port: 9090}
 		ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, addr)
 		req := httptest.NewRequestWithContext(ctx, "GET", "/api/v1/"+tc.path, nil)
 		req.Host, req.RemoteAddr = addr.String(), tc.peer+":1234"
@@ -100,14 +100,40 @@ func TestLANAccess(t *testing.T) {
 	}
 }
 
+func TestOriginAndOptionalBearer(t *testing.T) {
+	s := resourceFixture(t)
+	for _, tc := range []struct {
+		origins       []string
+		secret, allow string
+		status        int
+	}{
+		{nil, "NETPROXY", "*", 401},
+		{[]string{}, "", "*", 200},
+		{[]string{"*"}, "", "*", 200},
+		{[]string{"https://*.example.org"}, "", "https://panel.example.org", 200},
+		{[]string{"https://*.example.com"}, "", "", 403},
+	} {
+		s.config.AllowOrigins, s.config.Secret = tc.origins, tc.secret
+		req := httptest.NewRequest("GET", "/api/v1/info", nil)
+		req.Host = s.config.Listen
+		req.Header.Set("Origin", "https://panel.example.org")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != tc.status || w.Header().Get("Access-Control-Allow-Origin") != tc.allow {
+			t.Fatalf("origins %v: %d %q", tc.origins, w.Code, w.Header().Get("Access-Control-Allow-Origin"))
+		}
+	}
+}
+
 func TestHTTPBoundaryRejectsUntrustedRequests(t *testing.T) {
 	server := resourceFixture(t)
+	server.config.AllowOrigins = []string{"https://trusted.example"}
 	for _, test := range []struct {
 		name, method, path, host, origin, auth string
 		status                                 int
 	}{
 		{"auth", "GET", "/api/v1/info", server.config.Listen, "", "", 401},
-		{"host", "GET", "/api/v1/info", "localhost:9091", "", "Bearer " + server.config.Secret, 403},
+		{"host", "GET", "/api/v1/info", "localhost:9090", "", "Bearer " + server.config.Secret, 403},
 		{"origin", "GET", "/api/v1/info", server.config.Listen, "https://example.test", "Bearer " + server.config.Secret, 403},
 		{"null-origin", "GET", "/api/v1/info", server.config.Listen, "null", "Bearer " + server.config.Secret, 403},
 		{"query-token", "GET", "/api/v1/info?token=redacted", server.config.Listen, "", "Bearer " + server.config.Secret, 400},
@@ -177,7 +203,7 @@ func TestHeadNeverEntersResourcesOrEvents(t *testing.T) {
 	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{}}
 	defer client.CloseIdleConnections()
 	for _, test := range []struct{ path, allowed string }{
-		{"/api/v1/info", "GET"}, {"/api/v1/config?target=module", "GET, PUT"}, {"/api/v1/events", "GET"},
+		{"/api/v1/info", "GET"}, {"/api/v1/configs/module", "GET, PUT"}, {"/api/v1/events", "GET"},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.config.Connection().Address+test.path, nil)
 		if err != nil {
@@ -331,7 +357,7 @@ func TestInfoAndWholeConfigReadSurviveBrokenModule(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, path := range []string{"/api/v1/info", "/api/v1/config?target=module", "/api/v1/config?target=inbound"} {
+	for _, path := range []string{"/api/v1/info", "/api/v1/configs/module", "/api/v1/configs/inbound"} {
 		request := httptest.NewRequest("GET", path, nil)
 		request.Host = server.config.Listen
 		request.Header.Set("Authorization", "Bearer "+server.config.Secret)
@@ -352,6 +378,9 @@ func TestDiagnosticDownloadIsCompleteAndOmitsCredentials(t *testing.T) {
 	server.ServeHTTP(writer, request)
 	if writer.Code != 200 || writer.Header().Get("Content-Type") != "application/gzip" {
 		t.Fatal(writer.Code, writer.Body.String())
+	}
+	if entries, err := os.ReadDir(paths.New(server.options.ModuleDir).Temp()); err != nil || len(entries) != 0 {
+		t.Fatalf("诊断包未在模块工作区生成并清理: %v %v", entries, err)
 	}
 	archive, err := gzip.NewReader(bytes.NewReader(writer.Body.Bytes()))
 	if err != nil {
@@ -426,7 +455,7 @@ func TestShutdownCancelsSubscriptionTransferButPreservesProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.Connection().Address+"/api/v1/subscriptions/slow-subscription/update", nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.config.Connection().Address+"/api/v1/catalog/groups/slow-subscription/update", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,9 +528,9 @@ func TestHTTPStatusIsExplicitAndDoesNotChangeCLIExitStatus(t *testing.T) {
 		status int
 	}{
 		{"subscription.read_only", 422}, {"subscription.interval_too_short", 422},
-		{"subscription.invalid_target", 422}, {"subscription.busy", 409}, {"subscription.cancelled", 408},
+		{"subscription.invalid_target", 422}, {"subscription.busy", 409}, {"subscription.canceled", 408},
 		{"node.runtime_sync_failed", 502}, {"node.persisted_effect_failed", 500},
-		{"catalog.provider_in_use", 409}, {"command.timeout", 504},
+		{"catalog.provider_in_use", 409}, {"api.timeout", 504},
 		{"unregistered.invalid", 500}, {"unregistered.not_found", 500},
 	} {
 		err := &subscription.Error{Code: test.code, Message: "匿名错误"}
@@ -509,10 +538,10 @@ func TestHTTPStatusIsExplicitAndDoesNotChangeCLIExitStatus(t *testing.T) {
 			t.Errorf("%s: %d", test.code, actual)
 		}
 	}
-	err := &contract.Error{Status: 2, HTTPStatus: 422, Code: "fixture", Message: "匿名错误"}
-	_, exit := contract.Failure(t.Context(), err)
-	if exit != 2 || failureStatus(err.Code, err) != 422 {
-		t.Fatal("混用了 HTTP 状态与 CLI 退出码", exit)
+	err := &contract.Error{HTTPStatus: 422, Code: "fixture", Message: "匿名错误"}
+	result := contract.Failure(t.Context(), err)
+	if result.Code != err.Code || failureStatus(err.Code, err) != 422 {
+		t.Fatal("错误状态未保留", result.Code)
 	}
 }
 
@@ -588,7 +617,7 @@ func TestEventsSendSnapshotAndCloseWithServer(t *testing.T) {
 	server, cancel, done := serveFixture(t)
 	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
 	defer stop()
-	request, err := http.NewRequestWithContext(ctx, "GET", server.config.Connection().Address+"/api/v1/events?topics=status,subscriptions", nil)
+	request, err := http.NewRequestWithContext(ctx, "GET", server.config.Connection().Address+"/api/v1/events?topics=status,traffic,subscriptions", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

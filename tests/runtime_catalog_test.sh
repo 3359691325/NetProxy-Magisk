@@ -24,7 +24,7 @@ printf '%s\n' '{"inbounds":[],"providers":[],"outbounds":[]}' > "$TEST_MODULE/ru
 cp "$MODDIR/data/catalog/default/meta.json" "$CATALOG_DIR/default/meta.json"
 cp "$MODDIR/data/catalog/default/meta.json" "$CATALOG_DIR/secondary/meta.json"
 sed -i 's/"node_count": 0/"node_count": 1/' "$CATALOG_DIR/default/meta.json" "$CATALOG_DIR/secondary/meta.json"
-sed -i 's/"id": "default"/"id": "secondary"/; s/"name": "本地配置"/"name": "备用配置"/' "$CATALOG_DIR/secondary/meta.json"
+sed -i 's/"id": "default"/"id": "secondary"/; s/"name": "default"/"name": "备用配置"/' "$CATALOG_DIR/secondary/meta.json"
 
 printf '%s\n' '{"outbounds":[{"type":"socks","tag":"SOCKS","server":"example.com","server_port":1080}]}' \
   > "$CATALOG_DIR/default/provider.json"
@@ -75,8 +75,8 @@ async function get(path,query){
   assert.equal(response.ok,true,response.message);
   return response.data;
 }
-const groups=await get('catalog');
-for(const [id,tag] of [['default','本地配置'],['secondary','备用配置']]){
+const groups=await get('catalog/groups');
+for(const [id,tag] of [['default','default'],['secondary','备用配置']]){
   assert.equal(groups.find(g=>g.id===id).runtime_tag,tag);
 }
 assert.match(JSON.stringify(await get('nodes',{group_id:'default'})),/"tag":"SOCKS"/);
@@ -88,15 +88,15 @@ const modulePath = join(moduleDir, 'config', 'module.json');
 const moduleConfig = JSON.parse(readFileSync(modulePath, 'utf8'));
 const moduleTargets = ['module', 'module/wifi', 'module/auto_start'];
 for (const target of moduleTargets) {
-  const read = (await get('config',{target}));
+  const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const section = target.split('/')[1];
   assert.deepEqual(JSON.parse(read.content), section ? { [section]: moduleConfig[section] } : moduleConfig);
 }
-const moduleRead = target => get('config',{target});
+const moduleRead = target => get(`configs/${encodeURIComponent(target)}`,{});
 const moduleWrite = (action,target,content,revision) =>
-  request(action === 'apply' ? 'PUT' : 'POST', action === 'apply' ? 'config' : 'config/validate', {target}, {revision,content:JSON.stringify(content)});
+  request(action === 'apply' ? 'PUT' : 'POST', `configs/${encodeURIComponent(target)}${action === 'apply' ? '' : '/validate'}`, {}, {revision,content:JSON.stringify(content)});
 const full = (await moduleRead('module'));
 const appliedModule = (await moduleWrite('apply', 'module', moduleConfig, full.revision));
 assert.equal(appliedModule.ok, true, appliedModule.message);
@@ -134,7 +134,7 @@ const template = JSON.parse(readFileSync(inboundPath, 'utf8'));
 for (const target of ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/ipv6', 'inbound/app', 'inbound/ebpf', 'inbound/tun']) {
   const document = documents.find(item => item.id === target);
   assert.equal(document.editable, true);
-  const read = (await get('config',{target}));
+  const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
   assert.equal(read.target, target);
   assert.equal(read.revision, createHash('sha256').update(read.content).digest('hex'));
   const content = JSON.parse(read.content);
@@ -150,12 +150,12 @@ assert.deepEqual(documents.filter(item => item.category === 'runtime').map(item 
   ['runtime/config.json']);
 for (const target of ['runtime/config.json']) {
   assert.equal(documents.find(item => item.id === target).editable, false);
-  (await get('config',{target}));
-  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
+  (await get(`configs/${encodeURIComponent(target)}`,{}));
+  assert.equal((await request('PUT',`configs/${encodeURIComponent(target)}`,{},{content:'{}',revision:'invalid'})).ok, false);
 }
 for (const target of ['ebpf', 'runtime/ebpf.json', 'inbound/unknown', 'module/selection', 'module/unknown']) {
-  assert.equal((await request('GET','config',{target})).ok, false);
-  assert.equal((await request('PUT','config',{target},{content:'{}',revision:'invalid'})).ok, false);
+  assert.equal((await request('GET',`configs/${encodeURIComponent(target)}`,{})).ok, false);
+  assert.equal((await request('PUT',`configs/${encodeURIComponent(target)}`,{},{content:'{}',revision:'invalid'})).ok, false);
 }
 assert.equal((await (await request('GET','tun'))).ok,false);
 for (const backend of ['ebpf', 'tun']) {
@@ -175,9 +175,9 @@ trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
 [ ! -e "$NETPROXY_DEV_ROOT/daemon.pid.ready" ]
 
 
-grep -q '"external_controller": "127.0.0.1:9999"' "$SINGBOX_DIR/config.json"
+grep -q '"external_controller": "127.0.0.1:9092"' "$SINGBOX_DIR/config.json"
 grep -q '"listen": "127.0.0.1"' "$SINGBOX_DIR/config.json"
-grep -q '"secret": "singbox"' "$SINGBOX_DIR/config.json"
+grep -q '"secret": "NETPROXY"' "$SINGBOX_DIR/config.json"
 
 # mixed 7080 仅供本机订阅下载使用，不得暴露到通配 IPv4/IPv6 地址。
 grep -q '"tag": "mixed-in"' "$MIXED_INBOUND_FILE"

@@ -77,7 +77,6 @@ internal fun InboundSettingsScreen(
     val backdrop = rememberBlurBackdrop()
     var editing by remember { mutableStateOf<FieldEdit?>(null) }
     var showField by remember { mutableStateOf(false) }
-    var advanced by remember { mutableStateOf(false) }
     var showDraft by remember { mutableStateOf(false) }
     var reviewingDraft by remember { mutableStateOf<InboundDraft?>(null) }
     var applyingField by remember { mutableStateOf<String?>(null) }
@@ -211,9 +210,9 @@ internal fun InboundSettingsScreen(
                         }
                     ) else emptyList()).withProgress(applyingField))
                     if (state.backend == "ebpf") {
-                        ebpfForm(state.native, enabled, applyingField, advanced, { advanced = !advanced }, viewModel, ::openField)
+                        ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
                     } else {
-                        tunForm(state.native, enabled, applyingField, advanced, { advanced = !advanced }, viewModel, ::openField)
+                        tunForm(state.native, enabled, applyingField, viewModel, ::openField)
                     }
                     if (state.choicesError) item("choices_error") {
                         Text(stringResource(R.string.inbound_choices_failed), Modifier.padding(14.dp))
@@ -286,7 +285,7 @@ internal fun InboundSettingsScreen(
 }
 
 private fun LazyListScope.ebpfForm(
-    native: JsonObject, enabled: Boolean, applyingField: String?, advanced: Boolean, toggleAdvanced: () -> Unit,
+    native: JsonObject, enabled: Boolean, applyingField: String?,
     vm: InboundViewModel, edit: (FieldEdit) -> Unit
 ) {
     val local = native.objectAt("local")
@@ -310,9 +309,6 @@ private fun LazyListScope.ebpfForm(
                 enabled = enabled,
                 onSelectedIndexChange = { vm.setField("network", if (it == 0) null else JsonPrimitive(if (it == 1) "tcp" else "udp")) }
             )
-        },
-        CardItem("advanced") {
-            SwitchPreference(title = stringResource(R.string.inbound_advanced), checked = advanced, onCheckedChange = { toggleAdvanced() })
         }
     ).withProgress(applyingField))
     for ((path, part, title) in listOf(Triple("local", local, R.string.ebpf_local_settings), Triple("shared", shared, R.string.ebpf_shared_settings))) {
@@ -351,7 +347,7 @@ private fun LazyListScope.ebpfForm(
         )
         groupedCardSection("ebpf_$path", { stringResource(title) }, items.withProgress(applyingField))
     }
-    if (advanced) groupedCardSection("ebpf_advanced", { stringResource(R.string.inbound_advanced) }, listOf(
+    groupedCardSection("ebpf_advanced", { stringResource(R.string.inbound_advanced) }, listOf(
         CardItem("shared.default_interface") {
             SwitchPreference(title = stringResource(R.string.ebpf_shared_default_interface),
                 summary = stringResource(R.string.ebpf_shared_default_interface_hint),
@@ -362,7 +358,7 @@ private fun LazyListScope.ebpfForm(
 }
 
 private fun LazyListScope.tunForm(
-    native: JsonObject, enabled: Boolean, applyingField: String?, advanced: Boolean, toggleAdvanced: () -> Unit,
+    native: JsonObject, enabled: Boolean, applyingField: String?,
     vm: InboundViewModel, edit: (FieldEdit) -> Unit
 ) {
     groupedCardSection("tun", { stringResource(R.string.tun_settings) }, listOf(
@@ -379,12 +375,9 @@ private fun LazyListScope.tunForm(
             SwitchPreference(title = stringResource(R.string.tun_strict_route), summary = stringResource(R.string.tun_strict_route_hint),
                 checked = native.flagAt("strict_route"), enabled = enabled,
                 onCheckedChange = { vm.setField("strict_route", JsonPrimitive(it)) })
-        },
-        CardItem("advanced") {
-            SwitchPreference(title = stringResource(R.string.inbound_advanced), checked = advanced, onCheckedChange = { toggleAdvanced() })
         }
     ).withProgress(applyingField))
-    if (advanced) groupedCardSection("tun_advanced", { stringResource(R.string.inbound_advanced) }, listOf(
+    groupedCardSection("tun_advanced", { stringResource(R.string.inbound_advanced) }, listOf(
         CardItem("tun_ipv6") {
             SwitchPreference(title = stringResource(R.string.tun_ipv6), summary = stringResource(R.string.tun_ipv6_hint),
                 checked = native.listAt("address").any { ':' in it }, enabled = enabled, onCheckedChange = vm::setTunIpv6)

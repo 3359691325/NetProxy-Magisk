@@ -5,6 +5,8 @@ import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ModuleHttpResponse
 import com.fanjv.netproxy.core.api.TestApiTransport
 import com.fanjv.netproxy.core.api.apiSuccess
+import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
+import com.fanjv.netproxy.feature.proxy.data.PolicyMember
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroupDocument
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
@@ -25,6 +27,79 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyGroupEditorTest {
+    @Test fun localMembersSurviveRepeatedPickerOpensAfterReadFailure() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job))
+        var reads = 0
+        val client = ModuleApiClient(TestApiTransport { request ->
+            when {
+                request.path == "/policy-groups" -> {
+                    if (++reads == 1) throw java.io.IOException("offline")
+                    apiSuccess("""{"live":false,"core_started_at_millis":0,"groups":[
+                        {"tag":"Proxy","type":"selector","selectable":true,"items":[{"tag":"Local/HK","type":"vless"}]},
+                        {"tag":"AUTO","type":"urltest","selectable":false,"items":[]}
+                    ]}""")
+                }
+                request.path == "/catalog/groups" -> apiSuccess("[]")
+                request.target == "singbox/outbounds" -> configResponse(source)
+                else -> configResponse("{}")
+            }
+        }, scope)
+        try {
+            val vm = PolicyGroupEditorViewModel(PolicyRepository(client), scope)
+            vm.openEditor("Proxy")
+            withTimeout(5000) { vm.editor.first { it?.groupsError != null } }
+            vm.retryGroups()
+            val state = withTimeout(5000) { vm.editor.first { it?.groups != null } }!!
+            val groups = requireNotNull(state.groups)
+            assertEquals(listOf("Proxy", "AUTO"), groups.map { it.tag })
+            assertTrue("Local/HK" in state.document!!.currentMembers(state.draft!!, groups))
+            vm.retryGroups()
+            assertEquals(2, reads)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun defaultOnlyAddsMembersOutsideTheCurrentSelector() {
+        val items = parsePolicySection(source, "outbounds")
+        val doc = PolicyGroupDocument(items, "r1", "Proxy", listOf("direct", "Proxy", "block"), emptyList())
+        val group = PolicyGroup("Proxy", "selector", true, listOf(
+            PolicyMember("direct", "direct"), PolicyMember("Local/HK", "vless")
+        ))
+        val current = doc.currentMembers(doc.initial, listOf(group))
+        val local = doc.initial.withDefault("Local/HK", current)
+        assertEquals(doc.initial.outbounds, local.outbounds)
+        assertEquals(JsonPrimitive("Local/HK"), parsePolicySection(doc.updated(local), "outbounds")[1]["default"])
+        val other = local.withDefault("Other/HK", current)
+        assertEquals(listOf("direct", "Other/HK"), other.outbounds)
+        assertEquals("Other/HK", other.defaultMember)
+        assertEquals("", other.withDefault("", current).defaultMember)
+        assertFalse("direct" in doc.currentMembers(local.copy(outbounds = emptyList()), listOf(group)))
+    }
+
+    @Test fun groupReferencesRejectIndirectLoopsAndPreserveQualifiedMemberTags() {
+        val items = parsePolicySection("""{"outbounds":[
+            {"tag":"Work","type":"selector","outbounds":["direct"]},
+            {"tag":"A","type":"urltest","outbounds":["Work"]},
+            {"tag":"B","type":"selector","outbounds":"A"},
+            {"tag":"C","type":"socks","detour":"B"},
+            {"tag":"Auto","type":"urltest","providers":["Local"]}
+        ]}""", "outbounds")
+        val doc = PolicyGroupDocument(items, "r1", "Work", items.map { it.text("tag") }, listOf("Local"))
+        assertEquals(setOf("Work", "A", "B", "C"), doc.blockedMembers("Work"))
+        for (type in listOf("selector", "urltest")) {
+            for (tag in doc.blockedMembers("Work")) {
+                assertTrue(runCatching { doc.updated(doc.initial.copy(type = type, outbounds = listOf(tag))) }
+                    .exceptionOrNull() is IllegalArgumentException)
+            }
+            val draft = doc.initial.copy(type = type, outbounds = listOf("Auto", "Local/Asia/01"))
+            val saved = parsePolicySection(doc.updated(draft), "outbounds")
+            assertEquals(JsonArray(draft.outbounds.map(::JsonPrimitive)), saved.first()["outbounds"])
+            assertEquals(items.last(), saved.last())
+            assertFalse("providers" in saved.first())
+        }
+    }
+
     @Test fun deletesOnlyTheConfirmedGroupWithTheCurrentRevision() = runBlocking {
         var writes = 0
         val original = parsePolicySection(source, "outbounds")
@@ -94,7 +169,7 @@ class PolicyGroupEditorTest {
         val client = ModuleApiClient(TestApiTransport { request ->
             if (request.mutation) writes++
             when {
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/providers" -> configResponse("""{"providers":false}""")
                 else -> configResponse("{}")
             }
@@ -115,14 +190,14 @@ class PolicyGroupEditorTest {
                 assertEquals(JsonPrimitive("urltest"), groups.last()["type"])
                 assertEquals(JsonPrimitive("3m"), groups.last()["interval"])
                 apiSuccess("""{"revision":"r2"}""")
-            } else when (request.path) {
-                "/config" -> when (request.target) {
+            } else when (request.path.substringBefore("%2F")) {
+                "/configs/singbox" -> when (request.target) {
                     "singbox/outbounds" -> configResponse(source)
                     "singbox/endpoints" -> configResponse("""{"endpoints":[{"tag":"WireGuard"}]}""")
                     "singbox/providers" -> configResponse("""{"providers":[{"tag":"native"}]}""")
                     else -> error("Unexpected target")
                 }
-                "/subscriptions" -> apiSuccess(
+                "/catalog/groups" -> apiSuccess(
                     """[{"id":"default","name":"Local","type":"local","node_count":2,"runtime_tag":"Local"}]"""
                 )
                 "/nodes" -> apiSuccess(
@@ -164,14 +239,14 @@ class PolicyGroupEditorTest {
                     ((it.getValue("providers") as JsonArray).single() as JsonPrimitive).content
                 })
                 apiSuccess("""{"revision":"r2"}""")
-            } else when (request.path) {
-                "/config" -> when (request.target) {
+            } else when (request.path.substringBefore("%2F")) {
+                "/configs/singbox" -> when (request.target) {
                     "singbox/outbounds" -> configResponse(content)
                     "singbox/endpoints" -> configResponse("""{"endpoints":[{"tag":"Office (Subscription)"}]}""")
                     "singbox/providers" -> configResponse("{}")
                     else -> error("Unexpected target")
                 }
-                "/subscriptions" -> apiSuccess("""
+                "/catalog/groups" -> apiSuccess("""
                     [
                       {"id":"s1","name":"Office","type":"subscription","node_count":2,"runtime_tag":"Office"},
                       {"id":"s2","name":"Office (2)","type":"subscription","node_count":1,"runtime_tag":"Office (2)"},
@@ -199,7 +274,7 @@ class PolicyGroupEditorTest {
                     request.assertConfig("PUT", "singbox/outbounds", "r1")
                     ModuleHttpResponse(409, """{"schema":1,"ok":false,"code":"config.conflict","message":"Reload","data":null}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess(
+                request.path == "/catalog/groups" -> apiSuccess(
                     """[{"id":"s1","name":"Work","type":"subscription","node_count":1,"runtime_tag":"Work"}]"""
                 )
                 request.target == "singbox/outbounds" -> configResponse(source)
@@ -231,7 +306,7 @@ class PolicyGroupEditorTest {
                     assertFalse(groups[1].containsKey("default"))
                     apiSuccess("""{"revision":"r2"}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/outbounds" -> configResponse(source)
                 else -> configResponse("{}")
             }
@@ -282,7 +357,7 @@ class PolicyGroupEditorTest {
                     assertEquals(JsonPrimitive("Auto"), groups.last()["tag"])
                     ModuleHttpResponse(409, """{"schema":1,"ok":false,"code":"config.conflict","message":"Reload","data":null}""")
                 }
-                request.path == "/subscriptions" -> apiSuccess("[]")
+                request.path == "/catalog/groups" -> apiSuccess("[]")
                 request.target == "singbox/outbounds" -> configResponse(source)
                 else -> configResponse("{}")
             }

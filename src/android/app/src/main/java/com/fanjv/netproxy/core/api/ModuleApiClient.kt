@@ -79,8 +79,7 @@ internal class ModuleApiClient(
     }
 
     private fun updateInterests(names: Set<String>, change: Int) = synchronized(interests) {
-        names.map { if (it == "traffic") "status" else it }.forEach { topic ->
-            require(topic in setOf("status", "groups", "subscriptions"))
+        names.forEach { topic ->
             val count = (interests[topic] ?: 0) + change
             if (count == 0) interests.remove(topic) else interests[topic] = count
         }
@@ -101,6 +100,7 @@ internal class ModuleApiClient(
             if (providerTag.isNotEmpty()) put("provider_tag", providerTag)
         }, mutation = false).data.jsonObject.getValue("delay_ms").jsonPrimitive.int
     suspend fun put(path: String, body: JsonObject, query: Map<String, String> = emptyMap()) = request("PUT", path, body, query, true)
+    suspend fun patch(path: String, body: JsonObject) = request("PATCH", path, body, mutation = true)
     suspend fun delete(path: String, query: Map<String, String> = emptyMap()) = request("DELETE", path, query = query, mutation = true)
     suspend inline fun <reified T> read(path: String, query: Map<String, String> = emptyMap()): T =
         read(path, query, serializer<T>())

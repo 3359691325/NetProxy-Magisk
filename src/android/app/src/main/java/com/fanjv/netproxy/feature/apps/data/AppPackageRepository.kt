@@ -23,6 +23,7 @@ internal data class AndroidApp(
     @SerialName("version_code") val versionCode: Long,
     @SerialName("last_update_time") val lastUpdateTime: Long,
     @SerialName("icon_key") val iconKey: String,
+    val domestic: Boolean? = null,
 )
 
 @Serializable
@@ -70,6 +71,15 @@ internal class AppPackageRepository(
         backgroundScope.launch {
             runCatching { snapshot() }
                 .onFailure { if (it is CancellationException) throw it }
+        }
+    }
+
+    suspend fun classify(): Map<String, Boolean> {
+        val result = client.read<AndroidAppsSnapshot>("/android/apps", mapOf("smart" to "true"))
+        return buildMap {
+            for (user in result.users) for (app in user.apps) {
+                put("${user.id}:${app.packageName}", requireNotNull(app.domestic))
+            }
         }
     }
 
