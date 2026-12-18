@@ -67,11 +67,16 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   const rejectIndex = expected.route.rules.findIndex(rule => rule.action === 'reject')
   expected.route.rules.splice(rejectIndex, 1,
     { domain: directWhitelistDomains, action: 'route', outbound: 'direct' },
+    { port: [123, 5060, 5061], action: 'route', outbound: 'direct' },
+    { domain: ['in.appcenter.ms'], action: 'reject' },
+    { domain: ['api.sun.weather.com'], action: 'route', outbound: 'Proxy' },
     { rule_set: ['Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject', no_drop: true },
   )
   expected.dns.rules = [
     ...expected.dns.rules.slice(0, 2),
     { domain: directWhitelistDomains, action: 'route', server: 'dns-direct' },
+    { domain: ['in.appcenter.ms'], action: 'reject' },
+    { domain: ['api.sun.weather.com'], action: 'route', server: 'dns-proxy' },
     { rule_set: ['Ads_AWAvenue', 'geosite/category-ads-all'], action: 'reject', rcode: 'NXDOMAIN', no_drop: true },
     { rule_set: 'geosite/bilibili', action: 'route', server: 'dns-direct' },
     { rule_set: proxyServices, action: 'route', server: 'dns-proxy' },
