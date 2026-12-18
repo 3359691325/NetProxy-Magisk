@@ -199,6 +199,7 @@ internal fun SingBoxKernelSettingsScreen(
                                 keyPrefix = "singbox_core",
                                 title = { stringResource(R.string.singbox_section_core) },
                                 documents = coreConfigDocuments,
+                                first = true,
                                 onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                             )
                         }
@@ -207,6 +208,7 @@ internal fun SingBoxKernelSettingsScreen(
                                 keyPrefix = "singbox_advanced",
                                 title = { stringResource(R.string.singbox_section_advanced) },
                                 documents = advancedConfigDocuments,
+                                first = coreConfigDocuments.isEmpty(),
                                 onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                             )
                         }
@@ -215,6 +217,7 @@ internal fun SingBoxKernelSettingsScreen(
                                 keyPrefix = "singbox_runtime",
                                 title = { stringResource(R.string.singbox_runtime_configs) },
                                 documents = runtimeDocuments,
+                                first = coreConfigDocuments.isEmpty() && advancedConfigDocuments.isEmpty(),
                                 onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                             )
                         }
