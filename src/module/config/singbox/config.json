@@ -132,6 +132,7 @@
       { "rule_set": "geoip/cn", "action": "route", "outbound": "direct" },
       { "clash_mode": "Rule", "action": "route", "outbound": "Proxy" }
     ],
+    "find_process": true,
     "auto_detect_interface": true,
     "final": "Proxy"
   }

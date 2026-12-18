@@ -35,7 +35,6 @@ test('默认配置只提供 Proxy 和 Auto 策略组，并保留模式与 DNS �
   expected.route.default_http_client = 's-download'
   expected.log = { level: 'warn', timestamp: true }
   delete expected.experimental.clash_api.default_mode
-  delete expected.route.find_process
   expected.experimental.cache_file.path = '/data/adb/modules/netproxy/data/singbox/cache.db'
   expected.experimental.clash_api.external_controller = '127.0.0.1:9092'
   delete expected.experimental.clash_api.external_ui
