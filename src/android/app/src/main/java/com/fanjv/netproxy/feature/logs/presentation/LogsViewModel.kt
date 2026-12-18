@@ -13,6 +13,7 @@ import com.fanjv.netproxy.feature.logs.data.LogType
 import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
 import com.fanjv.netproxy.feature.routing.model.MAIN_CONFIG
 import com.fanjv.netproxy.feature.routing.model.NativeRules
+import com.fanjv.netproxy.feature.routing.model.RuleDns
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.RuleField
@@ -425,7 +426,7 @@ internal class LogsViewModel(
                 }
                 val newRule = field.policyRule(trimmed, target.tag)
                 val updated = withContext(Dispatchers.Default) {
-                    document.change(index = null, rule = newRule, sync = document.canSync(null, newRule)).content()
+                    document.change(index = null, rule = newRule, dnsChoice = if (document.canSetDns(null, newRule, RuleDns.Follow)) RuleDns.Follow else RuleDns.Unchanged).content()
                 }
                 repo.apply(MAIN_CONFIG, updated, snapshot.revision)
                 _state.update { it.copy(savingRule = false) }

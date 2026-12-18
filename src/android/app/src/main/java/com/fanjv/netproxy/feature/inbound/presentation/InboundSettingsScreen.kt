@@ -208,7 +208,7 @@ internal fun InboundSettingsScreen(
                                 onClick = { viewModel.requestBackend(state.backend) }
                             )
                         }
-                    ) else emptyList()).withProgress(applyingField))
+                    ) else emptyList()).withProgress(applyingField), titleTopPadding = firstSectionTitleTopPadding)
                     if (state.backend == "ebpf") {
                         ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
                     } else {

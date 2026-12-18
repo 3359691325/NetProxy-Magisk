@@ -53,6 +53,7 @@ import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
 import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
@@ -198,7 +199,7 @@ internal fun SettingsScreen(
                 groupedCardSection(
                     keyPrefix = "settings_traffic",
                     title = { stringResource(R.string.settings_section_traffic) },
-                    titleTopPadding = 10.dp,
+                    titleTopPadding = firstSectionTitleTopPadding,
                     items = listOf(
                         CardItem("inbound") {
                             ArrowPreference(

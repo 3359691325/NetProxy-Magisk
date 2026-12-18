@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.api.ModuleApiClient
 import com.fanjv.netproxy.core.api.ModuleApiException
+import com.fanjv.netproxy.core.api.ModuleConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,7 @@ import kotlinx.coroutines.cancelAndJoin
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-internal enum class ModuleConnectionState { READY, UNAVAILABLE, UNTRUSTED }
+internal enum class ModuleConnectionState { READY, UNAVAILABLE, UNAUTHORIZED }
 internal data class ModuleAvailability(val state: ModuleConnectionState) {
     val available: Boolean get() = state == ModuleConnectionState.READY
 }
@@ -37,7 +38,7 @@ internal data class ModuleAvailability(val state: ModuleConnectionState) {
 internal interface ModuleEnvironment {
     val totalMemoryBytes: Long
     suspend fun availability(): ModuleAvailability
-    suspend fun reconnect(address: String)
+    suspend fun reconnect(candidate: ModuleConnection)
     suspend fun migrationNotice(): ConfigMigrationNotice? = null
     suspend fun dismissMigrationNotice() {}
 }
@@ -53,9 +54,9 @@ internal class ModuleAccessViewModel(
     private var refreshJob: Job? = null
     private var noticeJob: Job? = null
 
-    suspend fun reconnect(address: String) {
+    suspend fun reconnect(candidate: ModuleConnection) {
         refreshJob?.cancelAndJoin()
-        environment.reconnect(address)
+        environment.reconnect(candidate)
         _state.value = ModuleAvailability(ModuleConnectionState.READY)
         fetchMigrationNotice()
     }
@@ -157,11 +158,11 @@ internal class AndroidModuleEnvironment(
             ModuleAvailability(ModuleConnectionState.READY)
         } catch (error: CancellationException) { throw error }
         catch (error: ModuleApiException) {
-            ModuleAvailability(if (error.resultCode == "api.unauthorized") ModuleConnectionState.UNTRUSTED else ModuleConnectionState.UNAVAILABLE)
+            ModuleAvailability(if (error.resultCode == "api.unauthorized") ModuleConnectionState.UNAUTHORIZED else ModuleConnectionState.UNAVAILABLE)
         }
     }
 
-    override suspend fun reconnect(address: String) = client.reconnect(address)
+    override suspend fun reconnect(candidate: ModuleConnection) = client.reconnect(candidate)
 
     override suspend fun migrationNotice(): ConfigMigrationNotice? {
         val envelope = client.read<ConfigMigrationNoticeEnvelope>("/config/migration-notice")

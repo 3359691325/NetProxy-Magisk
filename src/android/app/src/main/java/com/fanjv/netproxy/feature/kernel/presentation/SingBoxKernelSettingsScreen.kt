@@ -67,6 +67,7 @@ import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
 import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.navigation.LocalNavigator
@@ -324,11 +325,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.documentSection(
     keyPrefix: String,
     title: @Composable () -> String,
     documents: List<SingBoxDocument>,
+    first: Boolean,
     onOpen: (SingBoxDocument) -> Unit,
 ) {
     groupedCardSection(
         keyPrefix = keyPrefix,
         title = title,
+        titleTopPadding = if (first) firstSectionTitleTopPadding else 20.dp,
         items = documents.map { document ->
             val (icon, tint) = documentBadge(document)
             CardItem(document.id) {
