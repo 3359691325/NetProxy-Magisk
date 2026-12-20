@@ -150,8 +150,8 @@ jobs:
 
   kernelsu:
     name: 分发至 KernelSU Modules
-    needs: release
     if: ${{ github.repository == 'Fanju6/NetProxy-Magisk' }}
+    needs: release
     uses: ./.github/workflows/publish-kernelsu.yml
     with:
       tag: ${{ github.ref_name }}
