@@ -92,6 +92,7 @@ jobs:
         run: node .github/scripts/prepare-kernelsu.mjs check "$TAG" "$MODULE_NAME" "$COMMIT_COUNT"
 
       - name: KernelSU 分发预检
+        if: ${{ github.repository == 'Fanju6/NetProxy-Magisk' }}
         uses: KernelSU-Modules/tools/actions/module-release@ca1187c92135b3c31e48d37e008d61153120a08b
         with:
           zip: ${{ env.MODULE_NAME }}
@@ -150,6 +151,7 @@ jobs:
   kernelsu:
     name: 分发至 KernelSU Modules
     needs: release
+    if: ${{ github.repository == 'Fanju6/NetProxy-Magisk' }}
     uses: ./.github/workflows/publish-kernelsu.yml
     with:
       tag: ${{ github.ref_name }}
