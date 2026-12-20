@@ -610,6 +610,7 @@ test_native_catalog_lock() (
   cp "$DAEMON" "$STAGE/bin/netproxyd"
   cp "$NETPROXY_TEST_SINGBOX" "$STAGE/bin/sing-box"
   chmod +x "$STAGE/bin/sing-box"
+  cp -a "$ROOT/src/module/config/." "$STAGE/config/"
   export NETPROXY_DEV_ROOT="$WORKDIR/state"
   with_user_data_locks copy_user_data_locked verify
   cp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
