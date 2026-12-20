@@ -614,6 +614,9 @@ test_native_catalog_lock() (
   with_user_data_locks copy_user_data_locked verify
   cp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
   printf '%s\n' '{invalid' > "$LIVE/config/singbox/config.json"
+  with_user_data_locks copy_user_data_locked verify
+  cp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
+  printf '%s\n' '{invalid' > "$STAGE/.install-defaults/config/singbox/config.json"
   if with_user_data_locks copy_user_data_locked verify; then exit 1; fi
   cmp "$STAGE/config/singbox/config.json" "$WORKDIR/verified.json"
 )
