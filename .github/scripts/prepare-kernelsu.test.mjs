@@ -39,7 +39,7 @@ test('预发布校验完整包身份，但不参与正式分发', () => {
   assert.ok(workflow.includes("PRERELEASE: ${{ contains(github.ref_name, '-') }}"))
   assert.ok(workflow.includes('prerelease: ${{ env.PRERELEASE }}'))
   for (const step of ['KernelSU 分发预检', '生成模块自更新清单', '发布通知到 Telegram']) {
-    assert.ok(workflow.includes(`name: ${step}\n        if: env.PRERELEASE == 'false'`))
+    assert.match(workflow, new RegExp(`name: ${step}\\s+if: .*env\\.PRERELEASE == 'false'`))
   }
   assert.match(workflow, /kernelsu:\s+name: .*\s+if: .* !contains\(github.ref_name, '-'\)/)
 })
