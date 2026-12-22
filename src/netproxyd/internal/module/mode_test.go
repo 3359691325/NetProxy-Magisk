@@ -328,7 +328,7 @@ func TestModeTargetCoreRestoresCacheAndReconcilesDefault(t *testing.T) {
 }
 
 func TestModeTargetCoreDefaultConfig(t *testing.T) {
-	staticDir, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "module", "config", "singbox"))
+	staticDir, err := filepath.Abs(filepath.Join("..", "..", "..", "module", "config", "singbox"))
 	if err != nil {
 		t.Fatal(err)
 	}

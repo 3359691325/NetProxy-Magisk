@@ -16,7 +16,7 @@ import (
 )
 
 func TestPublicContract(t *testing.T) {
-	content, err := os.ReadFile("../../../../../docs/public/openapi.json")
+	content, err := os.ReadFile("../../../../docs/public/openapi.json")
 	if err != nil {
 		t.Fatal(err)
 	}

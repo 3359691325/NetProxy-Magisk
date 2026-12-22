@@ -19,7 +19,7 @@ func setupMigrateFixture(t *testing.T) (moduleDir, defaultsDir string) {
 	moduleDir = filepath.Join(root, "module")
 	defaultsDir = filepath.Join(root, "defaults")
 
-	repoConfig := filepath.Join("..", "..", "..", "..", "module", "config")
+	repoConfig := filepath.Join("..", "..", "..", "module", "config")
 	for _, rel := range []string{
 		"module.json",
 		"singbox/inbound.json",

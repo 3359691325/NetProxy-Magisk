@@ -53,7 +53,7 @@ const targetCoreStaticConfig = `{
 
 func TestDefaultDNSTargetCoreWithNativeRoutingRules(t *testing.T) {
 	core := targetCoreBinary(t)
-	content := targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "singbox", "config.json"))
+	content := targetCoreRead(t, filepath.Join("..", "..", "..", "module", "config", "singbox", "config.json"))
 	for _, tag := range []string{"Proxy", "direct", "block"} {
 		for _, rule := range []string{
 			`{"ip_cidr":["192.168.10.0/24","2001:db8::/32"]}`,
@@ -499,7 +499,7 @@ func TestInboundTargetCoreCheck(t *testing.T) {
 			case "ebpf-default":
 				content = []byte(testInboundConfig)
 			case "tun-default":
-				content = targetCoreRead(t, filepath.Join("..", "..", "..", "..", "module", "config", "singbox", "inbound.json"))
+				content = targetCoreRead(t, filepath.Join("..", "..", "..", "module", "config", "singbox", "inbound.json"))
 			default:
 				content = targetCoreRead(t, filepath.Join("..", "inbound", "testdata", fixture.name+".json"))
 			}
