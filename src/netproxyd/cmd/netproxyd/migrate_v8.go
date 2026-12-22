@@ -155,6 +155,30 @@ func migrateV8InboundJSON(content []byte) ([]byte, error) {
 			filtered[key] = value
 		}
 	}
+	if rawApp, ok := filtered["app"]; ok {
+		var app map[string]any
+		if err := json.Unmarshal(rawApp, &app); err == nil && app != nil {
+			changed := false
+			for _, field := range []string{"proxy_apps", "bypass_apps"} {
+				items, ok := app[field].([]any)
+				if !ok {
+					continue
+				}
+				for i, item := range items {
+					pkg, ok := item.(string)
+					if ok && pkg != "" && !strings.Contains(pkg, ":") {
+						items[i] = "0:" + pkg
+						changed = true
+					}
+				}
+			}
+			if changed {
+				if encodedApp, err := json.Marshal(app, json.Deterministic(true)); err == nil {
+					filtered["app"] = encodedApp
+				}
+			}
+		}
+	}
 	encoded, err := json.Marshal(filtered, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return nil, err

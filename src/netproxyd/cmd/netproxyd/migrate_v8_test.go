@@ -47,7 +47,7 @@ func createLegacyV8Fixture(t *testing.T) string {
     "enabled": true,
     "mode": "blacklist",
     "proxy_apps": [],
-    "bypass_apps": ["com.example.bank"]
+    "bypass_apps": ["0:com.example.work", "com.example.bank"]
   },
   "ebpf": {
     "type": "ebpf",
@@ -164,7 +164,7 @@ func TestMigrateLegacyV8Preserve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbound.Load failed: %v", err)
 	}
-	if inCfg.Backend != "ebpf" || !inCfg.App.Enabled {
+	if inCfg.Backend != "ebpf" || !inCfg.App.Enabled || len(inCfg.App.BypassApps) != 2 || inCfg.App.BypassApps[0] != "0:com.example.work" || inCfg.App.BypassApps[1] != "0:com.example.bank" {
 		t.Fatalf("unexpected migrated inbound: %+v", inCfg)
 	}
 
