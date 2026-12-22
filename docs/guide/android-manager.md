@@ -25,10 +25,6 @@ Android 管理器是 NetProxy 的日常图形化入口，随每个 Release 与 C
 
 ## 配置与运行状态
 
-在「代理」页长按节点，可以单独测试延迟，或一次将它加到一个或多个策略组。测速需要服务运行；结果在节点卡片上显示，单位为毫秒，不代表下载速度。
-
-编辑策略组时，展开已选的模块管理 Provider，可以保持「整个订阅源（自动纳入新节点）」或切换为「仅选中的节点」后逐个勾选。筛选保存为 sing-box 原生的组级 `include`，不把 Provider 节点复制为静态出站。原有 `exclude` 仍优先；不能安全转换的自定义表达式在高级筛选中保留。若长按加组时遇到这类表达式，整个批次不保存。
-
 - 节点、订阅和用户配置是持久数据，服务停止时仍可管理。
 - 当前实际节点、连接、流量和核心模式属于运行数据，核心运行后才完整。
 - 运行时配置由模块生成，管理器只读展示；应修改对应静态配置或设置，而不是编辑运行时文件。
@@ -45,8 +41,8 @@ Android 管理器是 NetProxy 的日常图形化入口，随每个 Release 与 C
 仓库开发者可使用 JDK 25、Android SDK 37.2 和 Build Tools 37.0.0 构建：
 
 ```bash
-cd src/android
-./gradlew testDebugUnitTest lintDebug assembleDebug :module-bridge:assembleDex
+cd src/manager
+./gradlew :android:testDebugUnitTest :android:lintDebug :android:assembleDebug :android-platform:assembleDex
 ```
 
 模块包中的 APK 由 CI 根据当前源码构建，并使用固定密钥签名；后续同签名版本可以直接覆盖升级。CI 版本名保留提交短哈希，管理器不显示安装来源或签名警告。如果设备上安装的是不同签名的旧版本，需要先卸载再安装；卸载会清除管理器本地数据，不影响模块保存的配置、节点和订阅。

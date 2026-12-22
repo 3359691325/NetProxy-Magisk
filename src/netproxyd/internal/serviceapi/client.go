@@ -75,7 +75,7 @@ type Version struct {
 }
 
 type Status struct {
-	Memory           uint64 `json:"memory"`
+	Memory           uint64 `json:"-"`
 	Goroutines       int32  `json:"goroutines"`
 	ConnectionsIn    int32  `json:"connections_in"`
 	ConnectionsOut   int32  `json:"connections_out"`
@@ -93,7 +93,6 @@ type Mode struct {
 
 type GroupItem struct {
 	Tag          string `json:"tag"`
-	ProviderTag  string `json:"provider_tag,omitempty"`
 	Type         string `json:"type"`
 	DisplayName  string `json:"display_name,omitempty"`
 	URLTestTime  int64  `json:"url_test_time,omitzero"`

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,9 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/contract"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/module"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
 const (
@@ -29,7 +29,7 @@ func (s *Server) registerResources() {
 			if err := resourceEmptyRequest(r); err != nil {
 				return contract.Result{}, err
 			}
-			data, err := module.ManageService(ctx, s.options, action)
+			data, err := host.ManageService(ctx, s.options, action)
 			return contract.Success("service."+action, "服务操作完成", data), err
 		})
 	}
@@ -39,7 +39,6 @@ func (s *Server) registerResources() {
 	s.route("POST /api/v1/policy-groups/select", resourceWriteTimeout, false, s.selectPolicyGroup)
 	s.route("POST /api/v1/policy-groups/delay", resourceWriteTimeout, true, s.requestPolicyDelay)
 	s.route("GET /api/v1/nodes", resourceReadTimeout, false, s.readNodes)
-	s.route("POST /api/v1/nodes/latency", resourceReadTimeout, false, s.testNodeLatency)
 	s.route("GET /api/v1/nodes/detail", resourceReadTimeout, false, s.readNode)
 	s.route("GET /api/v1/nodes/export", resourceReadTimeout, false, s.exportNode)
 	s.route("POST /api/v1/nodes", resourceWriteTimeout, true, s.addNode)
@@ -61,23 +60,20 @@ func (s *Server) registerResources() {
 	s.route("GET /api/v1/configs/{target}", resourceReadTimeout, false, s.readConfig)
 	s.route("PUT /api/v1/configs/{target}", resourceWriteTimeout, true, s.saveConfig)
 	s.route("POST /api/v1/configs/{target}/validate", resourceWriteTimeout, true, s.validateConfig)
-	s.route("GET /api/v1/config/migration-notice", resourceReadTimeout, false, s.readConfigMigrationNotice)
-	s.route("DELETE /api/v1/config/migration-notice", resourceReadTimeout, false, s.dismissConfigMigrationNotice)
-	s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
-	s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
-	s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
+	if s.options.Platform == platform.Android {
+		s.route("GET /api/v1/network/wifi", resourceReadTimeout, false, s.listWiFi)
+		s.route("GET /api/v1/app-policy", resourceReadTimeout, false, s.readAppPolicy)
+		s.route("POST /api/v1/diagnostics/ebpf", resourceWriteTimeout, true, s.probeEBPF)
+	}
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)
 	s.route("DELETE /api/v1/logs", resourceReadTimeout, false, s.clearLogs)
-	s.route("GET /api/v1/connections", resourceReadTimeout, false, s.readConnections)
-	s.route("GET /api/v1/rules/remote", resourceReadTimeout, false, s.listRemoteRules)
-	s.route("POST /api/v1/rules/remote/update", resourceSubscriptionTimeout, true, s.updateRemoteRules)
 }
 
 func (s *Server) readService(ctx context.Context, r *http.Request) (contract.Result, error) {
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ManageService(ctx, s.options, "status")
+	data, err := host.ManageService(ctx, s.options, "status")
 	return contract.Success("service.status", "服务状态", data.Status), err
 }
 
@@ -85,7 +81,7 @@ func (s *Server) readMode(ctx context.Context, r *http.Request) (contract.Result
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.ReadMode(ctx, s.options)
+	data, err := host.ReadMode(ctx, s.options)
 	return contract.Success("mode.current", "当前出站模式", data), err
 }
 
@@ -99,35 +95,8 @@ func (s *Server) saveMode(ctx context.Context, r *http.Request) (contract.Result
 	if strings.TrimSpace(input.Mode) == "" {
 		return contract.Result{}, invalid("出站模式不能为空")
 	}
-	data, err := module.ApplyMode(ctx, s.options, input.Mode)
+	data, err := host.ApplyMode(ctx, s.options, input.Mode)
 	return contract.Success("mode.changed", "默认出站模式已保存", data), err
-}
-
-func (s *Server) readConfigMigrationNotice(_ context.Context, r *http.Request) (contract.Result, error) {
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	notice, err := module.ReadConfigMigrationNotice(s.options)
-	if err != nil {
-		return contract.Result{}, err
-	}
-	if notice == nil {
-		return contract.Success("config.migration_notice", "无待处理配置迁移提示", map[string]any{"pending": false}), nil
-	}
-	return contract.Success("config.migration_notice", "配置迁移提示", map[string]any{
-		"pending": true,
-		"notice":  notice,
-	}), nil
-}
-
-func (s *Server) dismissConfigMigrationNotice(_ context.Context, r *http.Request) (contract.Result, error) {
-	if err := resourceEmptyRequest(r); err != nil {
-		return contract.Result{}, err
-	}
-	if err := module.DismissConfigMigrationNotice(s.options); err != nil {
-		return contract.Result{}, err
-	}
-	return contract.Success("config.migration_notice.dismissed", "配置迁移提示已确认", map[string]any{"pending": false}), nil
 }
 
 func (s *Server) listWiFi(ctx context.Context, r *http.Request) (contract.Result, error) {
@@ -142,7 +111,7 @@ func (s *Server) readAppPolicy(_ context.Context, r *http.Request) (contract.Res
 	if _, err := resourceQuery(r); err != nil {
 		return contract.Result{}, err
 	}
-	data, err := module.LoadAppPolicy(s.options.InboundConfig)
+	data, err := host.LoadAppPolicy(s.options.InboundConfig)
 	return contract.Success("app.list", "分应用代理配置", data), err
 }
 
@@ -162,7 +131,7 @@ func (s *Server) probeEBPF(ctx context.Context, r *http.Request) (contract.Resul
 	if !slices.Contains([]string{"configured", "all", "local", "shared"}, input.Mode) {
 		return contract.Result{}, invalid("eBPF 检查模式应为 configured、all、local 或 shared")
 	}
-	data, err := module.ProbeEBPF(ctx, s.options, input.Mode, input.Raw)
+	data, err := host.ProbeEBPF(ctx, s.options, input.Mode, input.Raw)
 	return contract.Success("ebpf.status", "eBPF 能力检查完成", data), err
 }
 
@@ -182,16 +151,8 @@ func (s *Server) readLogs(_ context.Context, r *http.Request) (contract.Result, 
 			return contract.Result{}, invalid("日志行数必须在 1 到 2000 之间")
 		}
 	}
-	data, err := module.ReadLog(s.options, kind, lines)
+	data, err := host.ReadLog(s.options, kind, lines)
 	return contract.Success("logs.show", "日志内容", data), err
-}
-
-func (s *Server) readConnections(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	data, err := module.ReadConnections(ctx, s.options)
-	return contract.Success("connections.list", "实时网络连接列表", data), err
 }
 
 func (s *Server) clearLogs(_ context.Context, r *http.Request) (contract.Result, error) {
@@ -206,7 +167,7 @@ func (s *Server) clearLogs(_ context.Context, r *http.Request) (contract.Result,
 	if err != nil {
 		return contract.Result{}, err
 	}
-	err = module.ClearLog(s.options, kind)
+	err = host.ClearLog(s.options, kind)
 	return contract.Success("logs.cleared", "日志已清空", map[string]string{"kind": kind}), err
 }
 
@@ -219,29 +180,4 @@ func resourceLogKind(query url.Values) (string, error) {
 		return "", invalid("日志类型应为 service 或 core")
 	}
 	return kind, nil
-}
-
-func (s *Server) listRemoteRules(_ context.Context, r *http.Request) (contract.Result, error) {
-	if _, err := resourceQuery(r); err != nil {
-		return contract.Result{}, err
-	}
-	items, err := module.ListRemoteRules(s.options)
-	return contract.Success("rules.remote.list", "云端规则列表", map[string]any{"items": items}), err
-}
-
-func (s *Server) updateRemoteRules(ctx context.Context, r *http.Request) (contract.Result, error) {
-	if err := resourceEmptyRequest(r); err != nil {
-		return contract.Result{}, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
-	defer cancel()
-	data, err := module.UpdateRemoteRules(ctx, s.options)
-	if err != nil {
-		return contract.Result{}, err
-	}
-	message := fmt.Sprintf("云端规则更新完成：成功 %d/%d", data.Updated, data.Total)
-	if data.Failed > 0 {
-		message = fmt.Sprintf("云端规则更新完成：成功 %d/%d，失败 %d", data.Updated, data.Total, data.Failed)
-	}
-	return contract.Success("rules.remote.updated", message, data), nil
 }

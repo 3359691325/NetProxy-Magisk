@@ -3,7 +3,7 @@
 NetProxy 的 sing-box 配置位于：
 
 ```text
-/data/adb/modules/netproxy/config/singbox/
+/data/adb/netproxy/config/singbox/
 ```
 
 ## 目录结构
@@ -11,8 +11,7 @@ NetProxy 的 sing-box 配置位于：
 ```text
 config/singbox/
 ├── config.json    # 唯一静态主配置
-└── rules/
-    └── remote/    # 内置远程 SRS 规则资源
+└── inbound.json   # 受管入站设置
 
 data/catalog/
 └── <group-id>/    # 节点与订阅 Provider
@@ -45,7 +44,7 @@ runtime/           # 启动时生成的运行时配置
 }
 ```
 
-核心日志由 NetProxy 接收并追加到 `/data/adb/modules/netproxy/logs/sing-box.log`，模块操作记录在同目录的 `service.log`。管理器“日志”页可查看、清空和导出；读取与导出会脱敏。
+核心日志由 NetProxy 接收并追加到 `/data/adb/netproxy/logs/sing-box.log`，模块操作记录在同目录的 `service.log`。管理器“日志”页可查看、清空和导出；读取与导出会脱敏。
 
 `output` 使用 `stderr`；省略时使用内核默认 stderr。其他值会被配置检查拒绝，请在“设置 → 内核配置 → 主配置 → 日志”中修改，不会自动转换旧设置。`level`、`disabled` 和 `timestamp` 按 sing-box 原生行为生效。
 
@@ -90,24 +89,18 @@ DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他�
 
 保存会检查读取时的版本。同一分区已被其他客户端修改时，会提示重新加载，防止覆盖他人的修改；其他分区更新不会阻止当前分区保存。
 
-### 排查 IPv6 出口不可用
-
-默认 `dns.strategy` 为 `prefer_ipv4`，仍会回答 AAAA 查询。节点服务器本身用 IPv4 连接，不代表它不能转发 IPv6；应比较同一 IPv6 目的地址在停用服务、直连和使用该节点时的结果。
-
-若当前出口不能访问 IPv6，可在“设置 → 入站设置 → 通用设置”关闭 [IPv6](/config/inbound#ipv6)。关闭后由核心处理的 AAAA 查询返回空结果，代理模式下已接管的 IPv6 连接会被拒绝；不会关闭系统 IPv6。若之前手动设过 `dns.strategy: "ipv4_only"` 或加过 IPv6 拒绝规则，开关不会撤销这些已保存的设置；要交给开关管理，先还原自己的改动。
-
 ### 更换整份配置
 
 先备份 `config.json`，再通过“完整配置”提交候选文件。校验时会一起加载 Catalog 与当前选中入站运行时，失败不替换当前配置。
 
 上游通用配置不能保证直接可用：需要保留 NetProxy 的控制 API，避免与自动生成的出站和入站重复，并确认规则路径相对于 `config/singbox/` 有效。`rules/` 不会内嵌到主配置中。
 
-安装选择“保留现有数据”时保留用户主配置，不用包内默认值覆盖它。安装器不检测、读取或转换旧配置格式；缺少当前 `config/module.json`、入站文件或主配置时明确失败。旧格式用户只能选择“仅保留节点与订阅”或“全新安装”，之后按当前格式重新配置。
+选择“保留现有数据”不会用默认值覆盖用户主配置。配置不完整时请先备份，参见[安装与升级](/guide/installation)。
 
 ## 规则集
 
 - `route.rule_set` 支持原生 inline、local、remote 规则集。自定义分流直接写入 `route.rules` 和 `dns.rules`。
-- `rules/remote/`：模块内置的 `.srs` 和 `.json` 初始规则，在线更新写入核心缓存，不通过配置编辑器修改。
+- `./rules/remote/`：内置规则的相对路径，启动时映射到程序目录的 `defaults/rules/remote/`。在线更新写入核心缓存，不修改安装包。
 
 保留配置升级不会改写主配置。若要使用精简后的默认规则，可在安装时选择仅保留节点与订阅。
 
@@ -116,7 +109,7 @@ DNS 编辑器只显示 `{"dns": {...}}`。保存时 Go 只替换 `dns`，其他�
 节点与订阅事实源位于：
 
 ```text
-/data/adb/modules/netproxy/data/catalog/<group-id>/
+/data/adb/netproxy/data/catalog/<group-id>/
 ```
 
 每个分组通常包含 `meta.json` 和 `provider.json`。服务停止时仍可通过模块 API 读取 Catalog，不需要读取运行时文件。

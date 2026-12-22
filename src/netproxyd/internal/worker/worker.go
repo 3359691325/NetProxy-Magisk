@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/logfile"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/subscription"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
 )
 
 const (
@@ -62,8 +62,7 @@ type Options struct {
 	ProgressDir    string
 	PIDFile        string
 	LogFile        string
-	ModuleConfig   string
-	APIConfig      string
+	HostConfig     string
 	SingBoxPath    string
 	ServiceAPI     *serviceapi.Runtime
 	ProxyURL       string
@@ -76,8 +75,6 @@ type Options struct {
 	SyncCatalog             func(context.Context, string, bool) (string, bool, error)
 	GuardProviderCommit     func(string, provider.Document, *catalog.Metadata) (func(), error)
 	NetworkEvaluate         func(context.Context, string, string) error
-	EBPFRecover             func(context.Context, string) error
-	EBPFRecoverCooldown     time.Duration
 	NetworkEventSource      NetworkEventSource
 	NetworkStateReader      NetworkStateReader
 	NetworkDebounceInterval time.Duration
@@ -151,7 +148,6 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	}
 
 	networkWatchEnabled := false
-	wifiWatchEnabled := false
 	var networkDone chan struct{}
 	var cancelNetwork context.CancelFunc
 	defer func() {
@@ -172,19 +168,17 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 	retries := make(map[string]subscriptionRetry)
 	for {
 		var configErr error
-		wifiWatch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
-		if wifiWatch && options.ModuleConfig != "" {
-			module, err := moduleconfig.LoadModule(options.ModuleConfig)
+		watch := options.NetworkWatchEnabled && options.NetworkEvaluate != nil
+		if watch && options.HostConfig != "" {
+			module, err := moduleconfig.LoadModule(options.HostConfig)
 			if err != nil {
 				configErr = err
-				wifiWatch = false
+				watch = false
 			} else {
-				wifiWatch = module.WiFi.Enabled
+				watch = module.WiFi.Enabled
 			}
 		}
-		ebpfWatch := options.NetworkWatchEnabled && options.EBPFRecover != nil
-		watch := wifiWatch || ebpfWatch
-		if networkWatchEnabled != watch || wifiWatchEnabled != wifiWatch {
+		if networkWatchEnabled != watch {
 			if cancelNetwork != nil {
 				cancelNetwork()
 				<-networkDone
@@ -196,14 +190,9 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 				cancelNetwork = cancel
 				networkDone = make(chan struct{})
 				done := networkDone
-				watchOptions := options
-				if !wifiWatch {
-					watchOptions.NetworkEvaluate = nil
-				}
-				go func() { defer cancel(); defer close(done); runNetworkWatcher(networkContext, watchOptions, logger) }()
+				go func() { defer cancel(); defer close(done); runNetworkWatcher(networkContext, options, logger) }()
 			}
 			networkWatchEnabled = watch
-			wifiWatchEnabled = wifiWatch
 		}
 		now := options.Now()
 		err := configErr
@@ -227,7 +216,7 @@ func Run(ctx context.Context, options Options, wake <-chan struct{}, logger *log
 		} else {
 			consecutiveFailures = 0
 		}
-		if nearest == 0 && !networkWatchEnabled && options.Telemetry == nil && options.APIConfig == "" {
+		if nearest == 0 && !networkWatchEnabled && options.Telemetry == nil && options.RunServer == nil {
 			logWorker(logger, "INFO", "worker.run", "stopped", "没有启用自动更新的订阅，Worker 退出")
 			return nil
 		}
@@ -621,7 +610,7 @@ func runtimeProviderMatches(outbounds []serviceapi.GroupItem, runtimeTag string,
 }
 
 func validateOptions(options Options) error {
-	for name, value := range map[string]string{"Catalog 根目录": options.Root, "PID 文件": options.PIDFile, "模块配置": options.ModuleConfig} {
+	for name, value := range map[string]string{"Catalog 根目录": options.Root, "PID 文件": options.PIDFile, "模块配置": options.HostConfig} {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s不能为空", name)
 		}

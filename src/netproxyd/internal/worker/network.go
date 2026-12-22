@@ -12,12 +12,11 @@ import (
 )
 
 const (
-	networkDebounceInterval    = time.Second
-	networkEventRetryInterval  = 30 * time.Second
-	networkCommandTimeout      = 3 * time.Second
-	networkEvaluateTimeout     = 90 * time.Second
-	networkErrorRepeatEvery    = 100
-	defaultEBPFRecoverCooldown = 15 * time.Second
+	networkDebounceInterval   = time.Second
+	networkEventRetryInterval = 30 * time.Second
+	networkCommandTimeout     = 3 * time.Second
+	networkEvaluateTimeout    = 90 * time.Second
+	networkErrorRepeatEvery   = 100
 )
 
 var ErrNetworkUnavailable = errors.New("Android 网络尚未就绪")
@@ -53,10 +52,9 @@ func (state *repeatedNetworkError) recovered(logger *log.Logger) {
 
 // NetworkState 描述一次 Android 网络采集结果，也是 Worker 的网络变化指纹输入。
 type NetworkState struct {
-	NetworkType          string
-	SSID                 string
-	ActiveInterface      string
-	ActiveInterfaceIndex int
+	NetworkType     string
+	SSID            string
+	ActiveInterface string
 }
 
 // Fingerprint 返回会影响 Wi-Fi 策略选择的稳定指纹。
@@ -74,25 +72,14 @@ type NetworkStateReader func(context.Context) (NetworkState, error)
 // NetworkEventSource 阻塞监听网络变化，并通过 notify 合并通知控制器。
 type NetworkEventSource func(context.Context, func()) error
 
-type ebpfWatchSnapshot struct {
-	haveInterface      bool
-	lastInterfaceName  string
-	lastInterfaceIndex int
-	hadUnavailable     bool
-	lastRecoverAt      time.Time
-}
-
 type networkEvaluationResult struct {
-	state             NetworkState
-	readErr           error
-	evaluateErr       error
-	skipped           bool
-	ebpfRecovered     bool
-	ebpfRecoverReason string
-	ebpfRecoverErr    error
+	state       NetworkState
+	readErr     error
+	evaluateErr error
+	skipped     bool
 }
 
-// runNetworkWatcher 监听 Android 网络事件，在网络状态稳定后评估 Wi-Fi 策略并守护 eBPF 接管。
+// runNetworkWatcher 监听 Android 网络事件，并在网络状态稳定后评估 Wi-Fi 策略。
 func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger) {
 	reader := options.NetworkStateReader
 	if reader == nil {
@@ -105,10 +92,6 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 	debounceInterval := options.NetworkDebounceInterval
 	if debounceInterval <= 0 {
 		debounceInterval = networkDebounceInterval
-	}
-	nowFunc := options.Now
-	if nowFunc == nil {
-		nowFunc = time.Now
 	}
 	events := make(chan struct{}, 1)
 	notify := func() {
@@ -130,7 +113,6 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 	pending := false
 	var lastEvaluatedState NetworkState
 	haveEvaluatedState := false
-	var ebpfState ebpfWatchSnapshot
 	var repeatedError repeatedNetworkError
 	var debounceTimer *time.Timer
 	var debounce <-chan time.Time
@@ -146,10 +128,9 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 		evaluationCancel = cancel
 		previousState := lastEvaluatedState
 		havePreviousState := haveEvaluatedState
-		snapshot := ebpfState
 		evaluationWait.Go(func() {
 			defer cancel()
-			results <- readAndEvaluateNetworkState(evaluationContext, options, reader, nowFunc, previousState, havePreviousState, snapshot)
+			results <- readAndEvaluateNetworkState(evaluationContext, options, reader, previousState, havePreviousState)
 		})
 	}
 
@@ -170,7 +151,7 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 		sourceWait.Wait()
 	}()
 
-	// 首次状态不等待事件，确保开机已有网络时立即应用策略并记录初始网卡状态。
+	// 首次状态不等待事件，确保开机已有网络时立即应用策略。
 	startEvaluation()
 
 	for {
@@ -186,37 +167,22 @@ func runNetworkWatcher(ctx context.Context, options Options, logger *log.Logger)
 		case result := <-results:
 			running = false
 			evaluationCancel = nil
-			if errors.Is(result.readErr, context.Canceled) || errors.Is(result.evaluateErr, context.Canceled) || errors.Is(result.ebpfRecoverErr, context.Canceled) {
+			if errors.Is(result.readErr, context.Canceled) || errors.Is(result.evaluateErr, context.Canceled) {
 				if pending {
 					startEvaluation()
 				}
 				continue
 			}
 			if result.readErr != nil {
-				if errors.Is(result.readErr, ErrNetworkUnavailable) && ebpfState.haveInterface {
-					ebpfState.hadUnavailable = true
-				}
 				logNetworkReadFailure(logger, &repeatedError, "确认 Android 网络状态失败", result.readErr)
 			} else {
 				repeatedError.recovered(logger)
-				if result.state.ActiveInterface != "" {
-					ebpfState.haveInterface = true
-					ebpfState.lastInterfaceName = result.state.ActiveInterface
-					ebpfState.lastInterfaceIndex = result.state.ActiveInterfaceIndex
-					ebpfState.hadUnavailable = false
-				}
 			}
 			if result.evaluateErr != nil {
 				logWorker(logger, "ERROR", "network.policy", "failed", "网络策略评估失败 (network_type=%s): %v", result.state.NetworkType, result.evaluateErr)
 			} else if result.readErr == nil && !result.skipped {
 				lastEvaluatedState = result.state
 				haveEvaluatedState = true
-			}
-			if result.ebpfRecovered {
-				ebpfState.lastRecoverAt = nowFunc()
-			}
-			if result.ebpfRecoverErr != nil {
-				logWorker(logger, "ERROR", "ebpf.recover", "failed", "eBPF 自动恢复失败 (%s): %v", result.ebpfRecoverReason, result.ebpfRecoverErr)
 			}
 			if pending {
 				startEvaluation()
@@ -256,61 +222,20 @@ func readAndEvaluateNetworkState(
 	ctx context.Context,
 	options Options,
 	reader NetworkStateReader,
-	nowFunc func() time.Time,
 	previous NetworkState,
 	havePrevious bool,
-	ebpfState ebpfWatchSnapshot,
 ) networkEvaluationResult {
 	state, err := readNetworkState(ctx, reader)
 	if err != nil {
 		return networkEvaluationResult{readErr: err}
 	}
-	result := networkEvaluationResult{
-		state:   state,
-		skipped: havePrevious && state.Fingerprint() == previous.Fingerprint(),
+	if havePrevious && state.Fingerprint() == previous.Fingerprint() {
+		return networkEvaluationResult{state: state, skipped: true}
 	}
-	if !result.skipped {
-		result.evaluateErr = evaluateNetworkState(ctx, options, state)
+	return networkEvaluationResult{
+		state:       state,
+		evaluateErr: evaluateNetworkState(ctx, options, state),
 	}
-	if options.EBPFRecover != nil && state.ActiveInterface != "" {
-		if reason := ebpfRecoveryReason(ebpfState, state); reason != "" {
-			cooldown := options.EBPFRecoverCooldown
-			if cooldown <= 0 {
-				cooldown = defaultEBPFRecoverCooldown
-			}
-			if ebpfState.lastRecoverAt.IsZero() || nowFunc().Sub(ebpfState.lastRecoverAt) >= cooldown {
-				result.ebpfRecovered = true
-				result.ebpfRecoverReason = reason
-				result.ebpfRecoverErr = recoverEBPFState(ctx, options, reason)
-			}
-		}
-	}
-	return result
-}
-
-func ebpfRecoveryReason(previous ebpfWatchSnapshot, current NetworkState) string {
-	if !previous.haveInterface || current.ActiveInterface == "" {
-		return ""
-	}
-	if previous.hadUnavailable {
-		return fmt.Sprintf("默认路由中断后恢复 (%s#%d)", current.ActiveInterface, current.ActiveInterfaceIndex)
-	}
-	if current.ActiveInterface != previous.lastInterfaceName {
-		return fmt.Sprintf("默认网卡切换 (%s#%d -> %s#%d)", previous.lastInterfaceName, previous.lastInterfaceIndex, current.ActiveInterface, current.ActiveInterfaceIndex)
-	}
-	if current.ActiveInterfaceIndex > 0 && previous.lastInterfaceIndex > 0 && current.ActiveInterfaceIndex != previous.lastInterfaceIndex {
-		return fmt.Sprintf("默认网卡重建 (%s index %d -> %d)", current.ActiveInterface, previous.lastInterfaceIndex, current.ActiveInterfaceIndex)
-	}
-	return ""
-}
-
-func recoverEBPFState(parent context.Context, options Options, reason string) error {
-	if options.EBPFRecover == nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(parent, networkEvaluateTimeout)
-	defer cancel()
-	return options.EBPFRecover(ctx, reason)
 }
 
 func logNetworkReadFailure(logger *log.Logger, repeated *repeatedNetworkError, message string, err error) {
@@ -347,10 +272,9 @@ func evaluateNetworkState(parent context.Context, options Options, state Network
 }
 
 type activeNetworkReader func(context.Context) (string, error)
-type activeNetworkLinkReader func(context.Context) (string, int, error)
 
 func ReadNetworkState(ctx context.Context) (NetworkState, error) {
-	return getNetworkStateWithLink(ctx, readWiFiNetwork, readActiveNetworkLink)
+	return getNetworkStateWith(ctx, readWiFiNetwork, ReadActiveNetworkInterface)
 }
 
 func getNetworkStateWith(
@@ -358,18 +282,7 @@ func getNetworkStateWith(
 	readWiFi func(context.Context, string) (NetworkState, error),
 	readActiveInterface activeNetworkReader,
 ) (NetworkState, error) {
-	return getNetworkStateWithLink(ctx, readWiFi, func(ctx context.Context) (string, int, error) {
-		name, err := readActiveInterface(ctx)
-		return name, 0, err
-	})
-}
-
-func getNetworkStateWithLink(
-	ctx context.Context,
-	readWiFi func(context.Context, string) (NetworkState, error),
-	readActiveLink activeNetworkLinkReader,
-) (NetworkState, error) {
-	activeInterface, activeIndex, err := readActiveLink(ctx)
+	activeInterface, err := readActiveInterface(ctx)
 	if err != nil {
 		return NetworkState{}, err
 	}
@@ -388,7 +301,6 @@ func getNetworkStateWithLink(
 	}
 
 	state.ActiveInterface = activeInterface
-	state.ActiveInterfaceIndex = activeIndex
 	return state, nil
 }
 

@@ -8,26 +8,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 )
-
-func TestNodeLatencyContract(t *testing.T) {
-	server := resourceFixture(t)
-	path := "/api/v1/nodes/latency"
-	request := httptest.NewRequest(http.MethodPost, path, nil)
-	request.Host = server.config.Listen
-	recorder := httptest.NewRecorder()
-	server.ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("unexpected auth status: %d", recorder.Code)
-	}
-	response, result := resourceRequest(t, server, http.MethodPost, path, `{"core_started_at_millis":1,"node_tag":"other/node","provider_tag":"provider"}`)
-	if response.Code != http.StatusBadRequest || result.Code != "policy.invalid" {
-		t.Fatalf("unexpected validation result: %d %+v", response.Code, result)
-	}
-}
 
 func TestPolicyRoutesWhileCoreStopped(t *testing.T) {
 	server := resourceFixture(t)

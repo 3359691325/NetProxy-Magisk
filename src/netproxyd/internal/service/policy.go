@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 )
 
 type PolicySnapshot struct {
@@ -167,15 +167,14 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 			group.ConfiguredDefault = config.Default
 		}
 		seen := make(map[string]bool)
-		add := func(tag, protocol, displayName, provider string) {
+		add := func(tag, protocol, displayName string) {
 			if !seen[tag] {
-				group.Items = append(group.Items, serviceapi.GroupItem{Tag: tag, Type: protocol, DisplayName: displayName, ProviderTag: provider})
+				group.Items = append(group.Items, serviceapi.GroupItem{Tag: tag, Type: protocol, DisplayName: displayName})
 				seen[tag] = true
 			}
 		}
 		for _, member := range config.Outbounds {
 			protocol, name := types[member], ""
-			provider := ""
 			if providerTag, nodeTag, qualified := strings.Cut(member, "/"); qualified && protocol == "" {
 				if entry := providersByName[providerTag]; entry != nil && !slices.Contains(nativeProviders, providerTag) {
 					index := nodeTypes[providerTag]
@@ -187,11 +186,11 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 						nodeTypes[providerTag] = index
 					}
 					if value, ok := index[nodeTag]; ok {
-						protocol, name, provider = value, nodeTag, providerTag
+						protocol, name = value, nodeTag
 					}
 				}
 			}
-			add(member, protocol, name, provider)
+			add(member, protocol, name)
 		}
 		references := config.Providers
 		if config.UseAll {
@@ -223,7 +222,7 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 				if (config.Include != "" && !include.MatchString(tag)) || (config.Exclude != "" && exclude.MatchString(tag)) {
 					continue
 				}
-				add(tag, node.Protocol, node.Tag, reference)
+				add(tag, node.Protocol, node.Tag)
 			}
 		}
 		result.Groups = append(result.Groups, group)

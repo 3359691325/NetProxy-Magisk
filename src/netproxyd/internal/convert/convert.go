@@ -15,7 +15,7 @@ import (
 	providerparser "github.com/sagernet/sing-box/provider/parser"
 	"gopkg.in/yaml.v3"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/provider"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
 type DiagnosticsError struct {
@@ -37,7 +37,6 @@ func Link(ctx context.Context, link string, allowInsecure bool) (provider.ParseR
 	}
 	document := provider.Document{Outbounds: []option.Outbound{outbound}}
 	provider.NormalizeTags(&document)
-	provider.SanitizeTLS(&document)
 	if allowInsecure {
 		applyAllowInsecure(&document)
 	}
@@ -141,7 +140,6 @@ func parseRaw(ctx context.Context, content string, allowInsecure bool) (provider
 
 func finish(document provider.Document, diagnostics []provider.Diagnostic, allowInsecure bool) (provider.ParseResult, error) {
 	provider.NormalizeTags(&document)
-	provider.SanitizeTLS(&document)
 	if allowInsecure {
 		applyAllowInsecure(&document)
 	}

@@ -6,17 +6,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/catalog"
-	moduleconfig "github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/config"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/inbound"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/paths"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/serviceapi"
-	"github.com/Fanju6/NetProxy-Magisk/src/netproxyd/internal/worker"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
 const unknownOutboundMode = "unknown"
@@ -25,17 +27,17 @@ var serviceFindProcess = FindProcess
 
 // Options 描述控制面访问所需的模块路径和 Service API 参数。
 type Options struct {
+	Platform       platform.OS
 	CatalogRoot    string
-	ModuleConfig   string
+	HostConfig     string
 	SingBoxConfig  string
 	InboundConfig  string
 	StateFile      string
 	ProgressDir    string
 	WorkerPIDFile  string
 	SingBoxPath    string
-	TrafficStatsFile string
-	ServiceAPI       *serviceapi.Runtime
-	RequestTimeout   time.Duration
+	ServiceAPI     *serviceapi.Runtime
+	RequestTimeout time.Duration
 }
 
 // Status 是仪表盘使用的服务状态快照，字段与 netproxyd schema=1 保持一致。
@@ -52,7 +54,7 @@ type Status struct {
 	OutboundMode           string   `json:"outbound_mode"`
 	ConfiguredOutboundMode string   `json:"configured_outbound_mode"`
 	AvailableOutboundModes []string `json:"available_outbound_modes"`
-	MemoryBytes            uint64   `json:"memory_bytes"`
+	MemoryPercent          *float64 `json:"memory_percent"`
 	ProcessCPUTicks        uint64   `json:"process_cpu_ticks"`
 	SystemCPUTicks         uint64   `json:"system_cpu_ticks"`
 	CPUCount               int      `json:"cpu_count"`
@@ -84,6 +86,20 @@ type ModeState struct {
 
 // ReadStatus 读取模块状态并在服务就绪时合并 Service API 快照。
 func ReadStatus(ctx context.Context, options Options) (Status, error) {
+	return readStatus(ctx, options, serviceFindProcess)
+}
+
+// ReadRecordedStatus 仅验证已记录的核心，不扫描或认领其它进程。
+func ReadRecordedStatus(ctx context.Context, options Options) (Status, error) {
+	return readStatus(ctx, options, func(path string, pid int) int {
+		if MatchesProcess(path, pid) {
+			return pid
+		}
+		return 0
+	})
+}
+
+func readStatus(ctx context.Context, options Options, findProcess func(string, int) int) (Status, error) {
 	options = normalizeOptions(options)
 	state, err := ReadRecordedState(options.StateFile)
 	if err != nil {
@@ -105,14 +121,14 @@ func ReadStatus(ctx context.Context, options Options) (Status, error) {
 		WorkerState:            "stopped",
 	}
 	if options.InboundConfig != "" {
-		config, err := inbound.Load(options.InboundConfig)
+		config, err := inbound.LoadFor(options.InboundConfig, options.Platform)
 		if err != nil {
 			return Status{}, err
 		}
 		status.ConfiguredBackend = config.Backend
 	}
 
-	pid := serviceFindProcess(options.SingBoxPath, int(state.PID))
+	pid := findProcess(options.SingBoxPath, int(state.PID))
 	if pid <= 0 {
 		status.PID = nil
 		if (state.State == "preparing" && state.PID > 0) || state.State == "starting" || state.State == "ready" || state.State == "stopping" {
@@ -145,12 +161,9 @@ func ReadStatus(ctx context.Context, options Options) (Status, error) {
 
 	if status.State == "ready" {
 		mergeRuntimeStatus(ctx, options, &status, state)
-	} else {
-		status.UploadTotal, status.DownloadTotal = ReadPersistedTraffic(trafficStatsPath(options))
-		if status.State == "stopped" {
-			// 服务未运行时没有核心实时模式，展示持久化配置作为下一次启动模式。
-			status.OutboundMode = status.ConfiguredOutboundMode
-		}
+	} else if status.State == "stopped" {
+		// 服务未运行时没有核心实时模式，展示持久化配置作为下一次启动模式。
+		status.OutboundMode = status.ConfiguredOutboundMode
 	}
 	return status, ctx.Err()
 }
@@ -320,19 +333,14 @@ func mergeRuntimeStatus(ctx context.Context, options Options, status *Status, st
 	if modeErr == nil && mode.Current != "" {
 		status.OutboundMode = mode.Current
 	}
-	statsPath := trafficStatsPath(options)
 	if statusErr != nil {
-		status.UploadTotal, status.DownloadTotal = ReadPersistedTraffic(statsPath)
 		return
 	}
-	sessionStartedAt := status.CoreStartedAtMillis
-	if sessionStartedAt <= 0 {
-		sessionStartedAt = state.CoreStartedAtMillis
-	}
-	status.MemoryBytes = apiStatus.Memory
+	status.MemoryPercent = CoreMemoryPercent(apiStatus.Memory)
 	status.ConnectionsIn = apiStatus.ConnectionsIn
 	status.ConnectionsOut = apiStatus.ConnectionsOut
-	status.UploadTotal, status.DownloadTotal = RecordTraffic(statsPath, sessionStartedAt, apiStatus.UplinkTotal, apiStatus.DownlinkTotal, false)
+	status.UploadTotal = apiStatus.UplinkTotal
+	status.DownloadTotal = apiStatus.DownlinkTotal
 
 }
 
@@ -340,12 +348,27 @@ func readWorkerStatus(ctx context.Context, options Options) (worker.Status, erro
 	workerOptions := worker.NewOptions(options.CatalogRoot)
 	workerOptions.ProgressDir = options.ProgressDir
 	workerOptions.PIDFile = options.WorkerPIDFile
-	workerOptions.ModuleConfig = options.ModuleConfig
+	workerOptions.HostConfig = options.HostConfig
 	return worker.ReadStatus(ctx, workerOptions)
+}
+
+// MatchesProcess 只核对指定的非宿主 PID 与可执行文件，不兜底扫描。
+func MatchesProcess(executable string, pid int) bool {
+	if pid <= 0 || pid == os.Getpid() || executable == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return findOwnedCore(executable, pid) == pid
+	}
+	return processMatches(pid, executable)
 }
 
 // FindProcess 返回与指定可执行文件匹配的进程；statePID 可减少 /proc 扫描。
 func FindProcess(executable string, statePID int) int {
+	if runtime.GOOS == "windows" {
+		return findOwnedCore(executable, statePID)
+	}
+
 	selfPID := os.Getpid()
 	if statePID > 0 && statePID != selfPID && processExists(statePID) && (executable == "" || processMatches(statePID, executable)) {
 		return statePID
@@ -362,7 +385,7 @@ func FindProcess(executable string, statePID int) int {
 		if err != nil || pid <= 0 || pid == selfPID {
 			continue
 		}
-		if processMatches(pid, executable) {
+		if MatchesProcess(executable, pid) {
 			return pid
 		}
 	}
@@ -406,64 +429,4 @@ func executableMatches(candidate, target string) bool {
 		return true
 	}
 	return false
-}
-
-func processCPUTicks(pid int) uint64 {
-	content, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return 0
-	}
-	_, processFields, found := strings.CutLast(string(content), ")")
-	if !found {
-		return 0
-	}
-	fields := strings.Fields(processFields)
-	if len(fields) <= 12 {
-		return 0
-	}
-	user, _ := strconv.ParseUint(fields[11], 10, 64)
-	system, _ := strconv.ParseUint(fields[12], 10, 64)
-	return user + system
-}
-
-func systemCPUTicks() (uint64, int) {
-	content, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0, 1
-	}
-	var total uint64
-	cpuCount := 0
-	for line := range strings.SplitSeq(string(content), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) == 0 || fields[0] == "cpu" {
-			if len(fields) > 1 {
-				for _, value := range fields[1:] {
-					part, parseErr := strconv.ParseUint(value, 10, 64)
-					if parseErr == nil {
-						total += part
-					}
-				}
-			}
-			continue
-		}
-		if after, ok := strings.CutPrefix(fields[0], "cpu"); ok {
-			if _, err := strconv.Atoi(after); err == nil {
-				cpuCount++
-			}
-		}
-	}
-	if cpuCount == 0 {
-		cpuCount = 1
-	}
-	return total, cpuCount
-}
-
-func trafficStatsPath(options Options) string {
-	if strings.TrimSpace(options.TrafficStatsFile) != "" {
-		return options.TrafficStatsFile
-	}
-	if strings.TrimSpace(options.ModuleConfig) != "" {
-		return filepath.Join(filepath.Dir(options.ModuleConfig), "telemetry", "traffic.json")
-	}
-	return ""
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/sagernet/sing-box/option"
 )
 
@@ -74,7 +75,7 @@ func (c Config) DNSState() (string, error) {
 	return "tun:" + native.DNSMode, nil
 }
 
-func RuntimeDNSState(content []byte) (string, error) {
+func RuntimeDNSState(content []byte, target platform.OS) (string, error) {
 	var runtime Runtime
 	if err := json.Unmarshal(content, &runtime); err != nil {
 		return "", err
@@ -100,7 +101,7 @@ func RuntimeDNSState(content []byte) (string, error) {
 	if managed == nil {
 		return "", fmt.Errorf("运行时配置缺少受管入站")
 	}
-	c := Config{Backend: backend, EBPF: managed, TUN: managed}
+	c := Config{Backend: backend, EBPF: managed, TUN: managed, target: target}
 	return c.DNSState()
 }
 
@@ -288,7 +289,7 @@ func (c Config) EffectiveContent() ([]byte, error) {
 			app.BypassApps = values
 		}
 	}
-	return json.Marshal(map[string]any{"backend": c.Backend, "app": app, "ipv6": c.IPv6Enabled(), c.Backend: jsontext.Value(content)}, json.Deterministic(true))
+	return json.Marshal(map[string]any{"backend": c.Backend, "app": app, c.Backend: jsontext.Value(content)}, json.Deterministic(true))
 }
 
 func WriteAtomic(ctx context.Context, path string, config Config) ([]PackageRef, error) {

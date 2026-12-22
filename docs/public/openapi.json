@@ -33,21 +33,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "api.info"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Info"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "api.info" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Info" }
                   },
                   "required": [
                     "schema",
@@ -69,7 +59,7 @@
                     "instance_id": "example",
                     "pid": 1234,
                     "platform": "android",
-                    "capabilities": [],
+                    "capabilities": { "inbound_backends": ["ebpf", "tun"], "app_proxy": true, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
                     "memory": {
                       "heap_alloc_bytes": 0,
                       "heap_inuse_bytes": 0,
@@ -81,9 +71,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -103,21 +91,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.status"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Status"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Status" }
                   },
                   "required": [
                     "schema",
@@ -147,7 +125,7 @@
                     "available_outbound_modes": [
                       "Rule"
                     ],
-                    "memory_bytes": 0,
+                    "memory_percent": null,
                     "process_cpu_ticks": 0,
                     "system_cpu_ticks": 0,
                     "cpu_count": 0,
@@ -162,9 +140,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -184,21 +160,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.start"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ServiceResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.start" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
                   },
                   "required": [
                     "schema",
@@ -230,7 +196,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -246,9 +212,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -268,21 +232,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.stop"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ServiceResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.stop" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
                   },
                   "required": [
                     "schema",
@@ -314,7 +268,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -330,9 +284,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -352,21 +304,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.restart"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ServiceResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.restart" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
                   },
                   "required": [
                     "schema",
@@ -398,7 +340,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -414,9 +356,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -436,21 +376,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.reload"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ServiceResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.reload" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
                   },
                   "required": [
                     "schema",
@@ -482,7 +412,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -498,9 +428,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -520,21 +448,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.check"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ServiceResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.check" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ServiceResult" }
                   },
                   "required": [
                     "schema",
@@ -566,7 +484,7 @@
                       "available_outbound_modes": [
                         "Rule"
                       ],
-                      "memory_bytes": 0,
+                      "memory_percent": null,
                       "process_cpu_ticks": 0,
                       "system_cpu_ticks": 0,
                       "cpu_count": 0,
@@ -582,9 +500,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -604,21 +520,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "mode.current"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ModeState"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "mode.current" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ModeState" }
                   },
                   "required": [
                     "schema",
@@ -643,9 +549,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "put": {
@@ -663,21 +567,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "mode.changed"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ModeState"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "mode.changed" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ModeState" }
                   },
                   "required": [
                     "schema",
@@ -702,17 +596,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ModeWrite"
-              },
+              "schema": { "$ref": "#/components/schemas/ModeWrite" },
               "example": {
                 "mode": "Rule"
               }
@@ -751,21 +641,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "policy.groups"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/PolicySnapshot"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.groups" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
                   },
                   "required": [
                     "schema",
@@ -803,9 +683,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -825,21 +703,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "policy.selected"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/PolicySnapshot"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.selected" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
                   },
                   "required": [
                     "schema",
@@ -877,17 +745,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Select"
-              },
+              "schema": { "$ref": "#/components/schemas/Select" },
               "example": {
                 "group_tag": "Proxy",
                 "member_tag": "Auto",
@@ -914,21 +778,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "policy.delay_requested"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/PolicyTarget"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.delay_requested" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicyTarget" }
                   },
                   "required": [
                     "schema",
@@ -951,17 +805,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PolicyTarget"
-              },
+              "schema": { "$ref": "#/components/schemas/PolicyTarget" },
               "example": {
                 "core_started_at_millis": 0,
                 "group_tag": "Proxy"
@@ -973,9 +823,7 @@
     },
     "/catalog/local-groups": {
       "post": {
-        "tags": [
-          "资源"
-        ],
+        "tags": ["资源"],
         "operationId": "createLocalGroup",
         "summary": "创建本地分组，同名时自动追加序号",
         "parameters": [],
@@ -985,20 +833,11 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "name"
-                ],
+                "properties": { "name": { "type": "string", "minLength": 1 } },
+                "required": ["name"],
                 "additionalProperties": false
               },
-              "example": {
-                "name": "Office"
-              }
+              "example": { "name": "Office" }
             }
           }
         },
@@ -1010,45 +849,19 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "catalog.created"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GroupID"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.created" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupID" }
                   },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
+                  "required": ["schema", "ok", "code", "message", "data"]
                 },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "catalog.created",
-                  "message": "本地分组已创建",
-                  "data": {
-                    "id": "a1"
-                  }
-                }
+                "example": { "schema": 1, "ok": true, "code": "catalog.created", "message": "本地分组已创建", "data": { "id": "a1" } }
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1068,23 +881,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "catalog.groups"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.groups" },
+                    "message": { "type": "string" },
                     "data": {
                       "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/GroupSummary"
-                      }
+                      "items": { "$ref": "#/components/schemas/GroupSummary" }
                     }
                   },
                   "required": [
@@ -1126,9 +929,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "post": {
@@ -1146,21 +947,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.added"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/SubscriptionResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.added" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/SubscriptionResult" }
                   },
                   "required": [
                     "schema",
@@ -1191,17 +982,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewSubscription"
-              },
+              "schema": { "$ref": "#/components/schemas/NewSubscription" },
               "example": {
                 "url": "https://example.invalid/list"
               }
@@ -1223,9 +1010,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1237,21 +1022,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "catalog.group"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GroupSnapshot"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.group" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupSnapshot" }
                   },
                   "required": [
                     "schema",
@@ -1293,9 +1068,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "patch": {
@@ -1310,9 +1083,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1324,21 +1095,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.edited"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/EditResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.edited" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/EditResult" }
                   },
                   "required": [
                     "schema",
@@ -1370,17 +1131,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EditSubscription"
-              },
+              "schema": { "$ref": "#/components/schemas/EditSubscription" },
               "example": {
                 "auto_update": false
               }
@@ -1400,9 +1157,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1414,24 +1169,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "enum": [
-                        "catalog.removed",
-                        "subscription.removed"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GroupID"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "enum": ["catalog.removed", "subscription.removed"] },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupID" }
                   },
                   "required": [
                     "schema",
@@ -1453,9 +1195,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1472,9 +1212,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1486,21 +1224,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "catalog.settings"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Settings"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.settings" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Settings" }
                   },
                   "required": [
                     "schema",
@@ -1535,9 +1263,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1554,9 +1280,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1568,21 +1292,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.updated"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/SubscriptionResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.updated" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/SubscriptionResult" }
                   },
                   "required": [
                     "schema",
@@ -1613,9 +1327,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1635,21 +1347,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.updated_all"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Summary"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.updated_all" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Summary" }
                   },
                   "required": [
                     "schema",
@@ -1673,9 +1375,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1692,9 +1392,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1706,21 +1404,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.progress"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/GroupProgress"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.progress" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/GroupProgress" }
                   },
                   "required": [
                     "schema",
@@ -1743,9 +1431,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1762,9 +1448,7 @@
             "in": "path",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1776,21 +1460,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "subscription.cancel_requested"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Cancel"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "subscription.cancel_requested" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Cancel" }
                   },
                   "required": [
                     "schema",
@@ -1813,9 +1487,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1832,9 +1504,7 @@
             "in": "query",
             "required": false,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           }
         ],
@@ -1846,23 +1516,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.list" },
+                    "message": { "type": "string" },
                     "data": {
                       "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/GroupSnapshot"
-                      }
+                      "items": { "$ref": "#/components/schemas/GroupSnapshot" }
                     }
                   },
                   "required": [
@@ -1883,9 +1543,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "post": {
@@ -1903,21 +1561,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.added"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MutationResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.added" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
                   },
                   "required": [
                     "schema",
@@ -1942,17 +1590,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddNode"
-              },
+              "schema": { "$ref": "#/components/schemas/AddNode" },
               "example": {
                 "group_id": "default",
                 "content": "socks://127.0.0.1:1080#example"
@@ -1973,9 +1617,7 @@
             "in": "query",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           },
           {
@@ -1983,9 +1625,7 @@
             "in": "query",
             "required": true,
             "description": "节点原始标签",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "节点 / 02"
           }
         ],
@@ -1997,21 +1637,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.edited"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MutationResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.edited" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
                   },
                   "required": [
                     "schema",
@@ -2036,17 +1666,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NodeContent"
-              },
+              "schema": { "$ref": "#/components/schemas/NodeContent" },
               "example": {
                 "content": "socks://127.0.0.1:1080#example"
               }
@@ -2066,9 +1692,7 @@
             "in": "query",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           },
           {
@@ -2076,9 +1700,7 @@
             "in": "query",
             "required": true,
             "description": "节点原始标签",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "节点 / 02"
           }
         ],
@@ -2090,21 +1712,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.removed"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MutationResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.removed" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
                   },
                   "required": [
                     "schema",
@@ -2129,9 +1741,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2148,9 +1758,7 @@
             "in": "query",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           },
           {
@@ -2158,9 +1766,7 @@
             "in": "query",
             "required": true,
             "description": "节点原始标签",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "节点 / 02"
           }
         ],
@@ -2172,21 +1778,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.loaded"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Document"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.loaded" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Document" }
                   },
                   "required": [
                     "schema",
@@ -2215,9 +1811,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2234,9 +1828,7 @@
             "in": "query",
             "required": true,
             "description": "资源 ID",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "default"
           },
           {
@@ -2244,9 +1836,7 @@
             "in": "query",
             "required": true,
             "description": "节点原始标签",
-            "schema": {
-              "type": "string"
-            },
+            "schema": { "type": "string" },
             "example": "节点 / 02"
           }
         ],
@@ -2258,21 +1848,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.exported"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ExportedNode"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.exported" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ExportedNode" }
                   },
                   "required": [
                     "schema",
@@ -2296,9 +1876,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2318,21 +1896,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.imported"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MutationResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "node.imported" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/MutationResult" }
                   },
                   "required": [
                     "schema",
@@ -2357,17 +1925,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddNode"
-              },
+              "schema": { "$ref": "#/components/schemas/AddNode" },
               "example": {
                 "group_id": "default",
                 "content": "socks://127.0.0.1:1080#example"
@@ -2393,23 +1957,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.list" },
+                    "message": { "type": "string" },
                     "data": {
                       "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ConfigDocument"
-                      }
+                      "items": { "$ref": "#/components/schemas/ConfigDocument" }
                     }
                   },
                   "required": [
@@ -2427,9 +1981,9 @@
                   "message": "列出可访问配置",
                   "data": [
                     {
-                      "id": "module",
-                      "filename": "module.json",
-                      "category": "module",
+                      "id": "netproxy",
+                      "filename": "netproxy.json",
+                      "category": "netproxy",
                       "editable": true
                     }
                   ]
@@ -2437,9 +1991,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2456,10 +2008,8 @@
             "in": "path",
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
-            "schema": {
-              "type": "string"
-            },
-            "example": "module/auto_start"
+            "schema": { "type": "string" },
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2470,21 +2020,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.read"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Config"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.read" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Config" }
                   },
                   "required": [
                     "schema",
@@ -2500,7 +2040,7 @@
                   "code": "config.read",
                   "message": "读取原文与修订标识",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision",
                     "content": "{\"auto_start\":false}"
                   }
@@ -2508,9 +2048,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "put": {
@@ -2525,10 +2063,8 @@
             "in": "path",
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
-            "schema": {
-              "type": "string"
-            },
-            "example": "module/auto_start"
+            "schema": { "type": "string" },
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2539,21 +2075,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.apply"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ConfigResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.apply" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ConfigResult" }
                   },
                   "required": [
                     "schema",
@@ -2569,24 +2095,20 @@
                   "code": "config.apply",
                   "message": "携带读取时的修订标识原子保存",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision"
                   }
                 }
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfigWrite"
-              },
+              "schema": { "$ref": "#/components/schemas/ConfigWrite" },
               "example": {
                 "revision": "example-revision",
                 "content": "{\"auto_start\":false}"
@@ -2609,10 +2131,8 @@
             "in": "path",
             "required": true,
             "description": "配置目标，斜杠编码为 %2F",
-            "schema": {
-              "type": "string"
-            },
-            "example": "module/auto_start"
+            "schema": { "type": "string" },
+            "example": "netproxy/auto_start"
           }
         ],
         "responses": {
@@ -2623,21 +2143,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.validate"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ConfigResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "config.validate" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ConfigResult" }
                   },
                   "required": [
                     "schema",
@@ -2653,24 +2163,20 @@
                   "code": "config.validate",
                   "message": "校验候选内容，不提交",
                   "data": {
-                    "target": "module/auto_start",
+                    "target": "netproxy/auto_start",
                     "revision": "example-revision"
                   }
                 }
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfigWrite"
-              },
+              "schema": { "$ref": "#/components/schemas/ConfigWrite" },
               "example": {
                 "revision": "example-revision",
                 "content": "{\"auto_start\":false}"
@@ -2696,21 +2202,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "network.wifi_list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Wifi"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "network.wifi_list" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Wifi" }
                   },
                   "required": [
                     "schema",
@@ -2732,9 +2228,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2754,21 +2248,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "app.list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AppPolicy"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "app.list" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/AppPolicy" }
                   },
                   "required": [
                     "schema",
@@ -2793,9 +2277,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2807,16 +2289,7 @@
         "operationId": "listApps",
         "summary": "查询多用户应用清单及图标键",
         "parameters": [
-          {
-            "name": "smart",
-            "in": "query",
-            "description": "按需分析应用包、组件与 DEX",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "example": true
-          }
+          { "name": "smart", "in": "query", "description": "按需分析应用包、组件与 DEX", "schema": { "type": "boolean", "default": false }, "example": true }
         ],
         "responses": {
           "200": {
@@ -2826,21 +2299,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "android.apps"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Apps"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "android.apps" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Apps" }
                   },
                   "required": [
                     "schema",
@@ -2862,9 +2325,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2900,9 +2361,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -2951,21 +2410,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "logs.show"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/LogSnapshot"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "logs.show" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/LogSnapshot" }
                   },
                   "required": [
                     "schema",
@@ -2989,9 +2438,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       },
       "delete": {
@@ -3025,21 +2472,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "logs.cleared"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/LogKind"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "logs.cleared" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/LogKind" }
                   },
                   "required": [
                     "schema",
@@ -3061,9 +2498,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -3083,21 +2518,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "ebpf.status"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ProbeResult"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "ebpf.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/ProbeResult" }
                   },
                   "required": [
                     "schema",
@@ -3142,17 +2567,13 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "requestBody": {
           "required": false,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Probe"
-              },
+              "schema": { "$ref": "#/components/schemas/Probe" },
               "example": {
                 "mode": "configured"
               }
@@ -3204,9 +2625,7 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -3249,15 +2668,11 @@
             "description": "订阅实时快照，省略主题表示全部",
             "content": {
               "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
+                "schema": { "type": "string" }
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
+          "default": { "$ref": "#/components/responses/Error" }
         },
         "x-sse-events": {
           "status": {
@@ -3266,21 +2681,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "service.status"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Status"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "service.status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Status" }
                   },
                   "required": [
                     "schema",
@@ -3290,9 +2695,7 @@
                     "data"
                   ]
                 },
-                {
-                  "$ref": "#/components/schemas/Error"
-                }
+                { "$ref": "#/components/schemas/Error" }
               ]
             },
             "example": {
@@ -3315,7 +2718,7 @@
                 "available_outbound_modes": [
                   "Rule"
                 ],
-                "memory_bytes": 0,
+                "memory_percent": null,
                 "process_cpu_ticks": 0,
                 "system_cpu_ticks": 0,
                 "cpu_count": 0,
@@ -3334,21 +2737,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "policy.groups"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/PolicySnapshot"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "policy.groups" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/PolicySnapshot" }
                   },
                   "required": [
                     "schema",
@@ -3358,9 +2751,7 @@
                     "data"
                   ]
                 },
-                {
-                  "$ref": "#/components/schemas/Error"
-                }
+                { "$ref": "#/components/schemas/Error" }
               ]
             },
             "example": {
@@ -3381,21 +2772,11 @@
                 {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "api.runtime_status"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Traffic"
-                    }
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "api.runtime_status" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Traffic" }
                   },
                   "required": [
                     "schema",
@@ -3405,9 +2786,7 @@
                     "data"
                   ]
                 },
-                {
-                  "$ref": "#/components/schemas/Error"
-                }
+                { "$ref": "#/components/schemas/Error" }
               ]
             },
             "example": {
@@ -3426,23 +2805,13 @@
                 {
                   "type": "object",
                   "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "catalog.groups"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
+                    "schema": { "const": 1 },
+                    "ok": { "const": true },
+                    "code": { "const": "catalog.groups" },
+                    "message": { "type": "string" },
                     "data": {
                       "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/GroupSummary"
-                      }
+                      "items": { "$ref": "#/components/schemas/GroupSummary" }
                     }
                   },
                   "required": [
@@ -3453,9 +2822,7 @@
                     "data"
                   ]
                 },
-                {
-                  "$ref": "#/components/schemas/Error"
-                }
+                { "$ref": "#/components/schemas/Error" }
               ]
             },
             "example": {
@@ -3465,496 +2832,6 @@
               "message": "subscriptions",
               "data": []
             }
-          }
-        }
-      }
-    },
-    "/nodes/latency": {
-      "post": {
-        "tags": [
-          "策略"
-        ],
-        "operationId": "testNodeLatency",
-        "summary": "测试单个节点延迟",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "core_started_at_millis": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "node_tag": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "provider_tag": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "core_started_at_millis",
-                  "node_tag"
-                ]
-              },
-              "example": {
-                "core_started_at_millis": 1735689600000,
-                "node_tag": "default/demo",
-                "provider_tag": "default"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "测试单个节点延迟",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "node.latency"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "delay_ms": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "delay_ms"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "node.latency",
-                  "message": "节点测速完成",
-                  "data": {
-                    "delay_ms": 120
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/config/migration-notice": {
-      "get": {
-        "tags": [
-          "配置"
-        ],
-        "operationId": "getConfigMigrationNotice",
-        "summary": "读取配置迁移提示",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "读取配置迁移提示",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.migration_notice"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "pending": {
-                          "type": "boolean"
-                        },
-                        "notice": {
-                          "type": "object",
-                          "properties": {
-                            "from_version": {
-                              "type": "string"
-                            },
-                            "to_version": {
-                              "type": "string"
-                            },
-                            "migrated_at": {
-                              "type": "string"
-                            },
-                            "changes": {
-                              "type": "array",
-                              "items": {
-                                "type": "object"
-                              }
-                            }
-                          },
-                          "required": [
-                            "migrated_at",
-                            "changes"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "pending"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "config.migration_notice",
-                  "message": "无待处理配置迁移提示",
-                  "data": {
-                    "pending": false
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "配置"
-        ],
-        "operationId": "dismissConfigMigrationNotice",
-        "summary": "确认并关闭配置迁移提示",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "确认并关闭配置迁移提示",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "config.migration_notice.dismissed"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "pending": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "pending"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "config.migration_notice.dismissed",
-                  "message": "配置迁移提示已确认",
-                  "data": {
-                    "pending": false
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/connections": {
-      "get": {
-        "tags": [
-          "诊断"
-        ],
-        "operationId": "listConnections",
-        "summary": "读取活跃连接快照",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "读取活跃连接快照",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "connections.list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "running": {
-                          "type": "boolean"
-                        },
-                        "download_total": {
-                          "type": "integer"
-                        },
-                        "upload_total": {
-                          "type": "integer"
-                        },
-                        "connections": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        }
-                      },
-                      "required": [
-                        "running",
-                        "download_total",
-                        "upload_total",
-                        "connections"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "connections.list",
-                  "message": "实时网络连接列表",
-                  "data": {
-                    "running": true,
-                    "download_total": 0,
-                    "upload_total": 0,
-                    "connections": []
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/rules/remote": {
-      "get": {
-        "tags": [
-          "配置"
-        ],
-        "operationId": "listRemoteRules",
-        "summary": "列出云端规则集状态",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "列出云端规则集状态",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "rules.remote.list"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        }
-                      },
-                      "required": [
-                        "items"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "rules.remote.list",
-                  "message": "云端规则列表",
-                  "data": {
-                    "items": []
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/rules/remote/update": {
-      "post": {
-        "tags": [
-          "配置"
-        ],
-        "operationId": "updateRemoteRules",
-        "summary": "更新云端规则集",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "更新云端规则集",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema": {
-                      "const": 1
-                    },
-                    "ok": {
-                      "const": true
-                    },
-                    "code": {
-                      "const": "rules.remote.updated"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "total": {
-                          "type": "integer"
-                        },
-                        "updated": {
-                          "type": "integer"
-                        },
-                        "failed": {
-                          "type": "integer"
-                        },
-                        "results": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        }
-                      },
-                      "required": [
-                        "total",
-                        "updated",
-                        "failed",
-                        "results"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "schema",
-                    "ok",
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "schema": 1,
-                  "ok": true,
-                  "code": "rules.remote.updated",
-                  "message": "云端规则更新完成：成功 0/0",
-                  "data": {
-                    "total": 0,
-                    "updated": 0,
-                    "failed": 0,
-                    "results": []
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -3971,14 +2848,10 @@
       "GroupSnapshot": {
         "type": "object",
         "properties": {
-          "group": {
-            "$ref": "#/components/schemas/GroupSummary"
-          },
+          "group": { "$ref": "#/components/schemas/GroupSummary" },
           "nodes": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NodeSummary"
-            }
+            "items": { "$ref": "#/components/schemas/NodeSummary" }
           }
         },
         "required": [
@@ -3989,18 +2862,10 @@
       "GroupItem": {
         "type": "object",
         "properties": {
-          "tag": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "display_name": {
-            "type": "string"
-          },
-          "url_test_time": {
-            "type": "integer"
-          },
+          "tag": { "type": "string" },
+          "type": { "type": "string" },
+          "display_name": { "type": "string" },
+          "url_test_time": { "type": "integer" },
           "url_test_delay": {
             "type": "integer",
             "description": "延迟（毫秒）"
@@ -4014,35 +2879,19 @@
       "Group": {
         "type": "object",
         "properties": {
-          "tag": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "selectable": {
-            "type": "boolean"
-          },
-          "selected": {
-            "type": "string"
-          },
-          "expanded": {
-            "type": "boolean"
-          },
+          "tag": { "type": "string" },
+          "type": { "type": "string" },
+          "selectable": { "type": "boolean" },
+          "selected": { "type": "string" },
+          "expanded": { "type": "boolean" },
           "items": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GroupItem"
-            }
+            "items": { "$ref": "#/components/schemas/GroupItem" }
           },
-          "configured_default": {
-            "type": "string"
-          },
+          "configured_default": { "type": "string" },
           "unavailable_providers": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           }
         },
         "required": [
@@ -4056,12 +2905,8 @@
       "ServiceResult": {
         "type": "object",
         "properties": {
-          "action": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/Status"
-          }
+          "action": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/Status" }
         },
         "required": [
           "action",
@@ -4071,17 +2916,11 @@
       "ModeState": {
         "type": "object",
         "properties": {
-          "mode": {
-            "type": "string"
-          },
-          "runtime_mode": {
-            "type": "string"
-          },
+          "mode": { "type": "string" },
+          "runtime_mode": { "type": "string" },
           "available": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           }
         },
         "required": [
@@ -4096,16 +2935,12 @@
             "type": "string",
             "description": "资源分组 ID"
           },
-          "node_count": {
-            "type": "integer"
-          },
+          "node_count": { "type": "integer" },
           "revision": {
             "type": "integer",
             "description": "修订标识；配置写入须原样传回"
           },
-          "structure_changed": {
-            "type": "boolean"
-          }
+          "structure_changed": { "type": "boolean" }
         },
         "required": [
           "group_id",
@@ -4121,37 +2956,19 @@
             "type": "string",
             "description": "资源分组 ID"
           },
-          "name_changed": {
-            "type": "boolean"
-          },
-          "requires_update": {
-            "type": "boolean"
-          },
-          "node_count": {
-            "type": "integer"
-          },
+          "name_changed": { "type": "boolean" },
+          "requires_update": { "type": "boolean" },
+          "node_count": { "type": "integer" },
           "revision": {
             "type": "integer",
             "description": "修订标识；配置写入须原样传回"
           },
-          "structure_changed": {
-            "type": "boolean"
-          },
-          "not_modified": {
-            "type": "boolean"
-          },
-          "persisted": {
-            "type": "boolean"
-          },
-          "runtime_synced": {
-            "type": "boolean"
-          },
-          "runtime_sync_state": {
-            "type": "string"
-          },
-          "runtime_sync_pending": {
-            "type": "boolean"
-          }
+          "structure_changed": { "type": "boolean" },
+          "not_modified": { "type": "boolean" },
+          "persisted": { "type": "boolean" },
+          "runtime_synced": { "type": "boolean" },
+          "runtime_sync_state": { "type": "string" },
+          "runtime_sync_pending": { "type": "boolean" }
         },
         "required": [
           "group_id",
@@ -4172,19 +2989,13 @@
         "properties": {
           "updated": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           },
           "failed": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           },
-          "nearest": {
-            "type": "integer"
-          }
+          "nearest": { "type": "integer" }
         },
         "required": [
           "updated",
@@ -4195,21 +3006,11 @@
       "ConfigDocument": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "filename": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "editable": {
-            "type": "boolean"
-          },
-          "section": {
-            "type": "string"
-          }
+          "id": { "type": "string" },
+          "filename": { "type": "string" },
+          "category": { "type": "string" },
+          "editable": { "type": "boolean" },
+          "section": { "type": "string" }
         },
         "required": [
           "id",
@@ -4221,18 +3022,14 @@
       "LogSnapshot": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string"
-          },
+          "kind": { "type": "string" },
           "content": {
             "type": "string",
             "description": "原始文本，不接受设备文件路径"
           },
           "entries": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Entry"
-            }
+            "items": { "$ref": "#/components/schemas/Entry" }
           }
         },
         "required": [
@@ -4244,27 +3041,13 @@
       "Entry": {
         "type": "object",
         "properties": {
-          "timestamp": {
-            "type": "string"
-          },
-          "level": {
-            "type": "string"
-          },
-          "component": {
-            "type": "string"
-          },
-          "event": {
-            "type": "string"
-          },
-          "result": {
-            "type": "string"
-          },
-          "error_code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
+          "timestamp": { "type": "string" },
+          "level": { "type": "string" },
+          "component": { "type": "string" },
+          "event": { "type": "string" },
+          "result": { "type": "string" },
+          "error_code": { "type": "string" },
+          "message": { "type": "string" }
         },
         "required": [
           "timestamp",
@@ -4279,15 +3062,9 @@
       "NodeSummary": {
         "type": "object",
         "properties": {
-          "tag": {
-            "type": "string"
-          },
-          "protocol": {
-            "type": "string"
-          },
-          "server": {
-            "type": "string"
-          },
+          "tag": { "type": "string" },
+          "protocol": { "type": "string" },
+          "server": { "type": "string" },
           "port": {
             "type": "integer",
             "minimum": 0
@@ -4301,51 +3078,25 @@
       "ProbeReport": {
         "type": "object",
         "properties": {
-          "platform": {
-            "type": "string"
-          },
-          "kernel_release": {
-            "type": "string"
-          },
-          "architecture": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string"
-          },
-          "local_data_plane": {
-            "type": "string"
-          },
-          "shared_data_plane": {
-            "type": "string"
-          },
+          "platform": { "type": "string" },
+          "kernel_release": { "type": "string" },
+          "architecture": { "type": "string" },
+          "mode": { "type": "string" },
+          "local_data_plane": { "type": "string" },
+          "shared_data_plane": { "type": "string" },
           "network": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           },
-          "ipv6": {
-            "type": "boolean"
-          },
+          "ipv6": { "type": "boolean" },
           "findings": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProbeFinding"
-            }
+            "items": { "$ref": "#/components/schemas/ProbeFinding" }
           },
-          "preflight": {
-            "type": "boolean"
-          },
-          "exact_object_load": {
-            "type": "boolean"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/ProbeSummary"
-          },
-          "result": {
-            "type": "string"
-          }
+          "preflight": { "type": "boolean" },
+          "exact_object_load": { "type": "boolean" },
+          "summary": { "$ref": "#/components/schemas/ProbeSummary" },
+          "result": { "type": "string" }
         },
         "required": [
           "platform",
@@ -4364,27 +3115,13 @@
       "ProbeSummary": {
         "type": "object",
         "properties": {
-          "pass": {
-            "type": "integer"
-          },
-          "warn": {
-            "type": "integer"
-          },
-          "fail": {
-            "type": "integer"
-          },
-          "unknown": {
-            "type": "integer"
-          },
-          "required_failures": {
-            "type": "integer"
-          },
-          "required_unknowns": {
-            "type": "integer"
-          },
-          "required_issues": {
-            "type": "integer"
-          }
+          "pass": { "type": "integer" },
+          "warn": { "type": "integer" },
+          "fail": { "type": "integer" },
+          "unknown": { "type": "integer" },
+          "required_failures": { "type": "integer" },
+          "required_unknowns": { "type": "integer" },
+          "required_issues": { "type": "integer" }
         },
         "required": [
           "pass",
@@ -4399,24 +3136,12 @@
       "ProbeFinding": {
         "type": "object",
         "properties": {
-          "status": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "scope": {
-            "type": "string"
-          },
-          "importance": {
-            "type": "string"
-          },
-          "feature": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          }
+          "status": { "type": "string" },
+          "reason": { "type": "string" },
+          "scope": { "type": "string" },
+          "importance": { "type": "string" },
+          "feature": { "type": "string" },
+          "detail": { "type": "string" }
         },
         "required": [
           "status",
@@ -4431,23 +3156,15 @@
         "properties": {
           "groups": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Group"
-            }
+            "items": { "$ref": "#/components/schemas/Group" }
           },
-          "live": {
-            "type": "boolean"
-          },
+          "live": { "type": "boolean" },
           "core_started_at_millis": {
             "type": "integer",
             "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
           },
-          "config_revision": {
-            "type": "string"
-          },
-          "can_select_offline": {
-            "type": "boolean"
-          }
+          "config_revision": { "type": "string" },
+          "can_select_offline": { "type": "boolean" }
         },
         "required": [
           "groups",
@@ -4462,9 +3179,7 @@
             "type": "integer",
             "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
           },
-          "group_tag": {
-            "type": "string"
-          }
+          "group_tag": { "type": "string" }
         },
         "required": [
           "core_started_at_millis",
@@ -4475,74 +3190,38 @@
       "GroupSummary": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "runtime_tag": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "node_count": {
-            "type": "integer"
-          },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "runtime_tag": { "type": "string" },
+          "type": { "type": "string" },
+          "node_count": { "type": "integer" },
           "revision": {
             "type": "integer",
             "description": "修订标识；配置写入须原样传回"
           },
-          "auto_update": {
-            "type": "boolean"
-          },
+          "auto_update": { "type": "boolean" },
           "update_interval_seconds": {
             "type": "integer",
             "description": "更新间隔（秒）"
           },
-          "update_via_proxy": {
-            "type": "string"
-          },
+          "update_via_proxy": { "type": "string" },
           "usage": {
             "anyOf": [
-              {
-                "$ref": "#/components/schemas/Usage"
-              },
-              {
-                "type": "null"
-              }
+              { "$ref": "#/components/schemas/Usage" },
+              { "type": "null" }
             ]
           },
-          "profile_title": {
-            "type": "string"
-          },
-          "profile_web_page_url": {
-            "type": "string"
-          },
-          "last_attempt_at": {
-            "type": "string"
-          },
-          "last_success_at": {
-            "type": "string"
-          },
-          "next_update_at": {
-            "type": "string"
-          },
-          "last_error": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
+          "profile_title": { "type": "string" },
+          "profile_web_page_url": { "type": "string" },
+          "last_attempt_at": { "type": "string" },
+          "last_success_at": { "type": "string" },
+          "next_update_at": { "type": "string" },
+          "last_error": { "type": "string" },
+          "updated_at": { "type": "string" },
           "progress": {
             "anyOf": [
-              {
-                "$ref": "#/components/schemas/Progress"
-              },
-              {
-                "type": "null"
-              }
+              { "$ref": "#/components/schemas/Progress" },
+              { "type": "null" }
             ]
           }
         },
@@ -4570,12 +3249,8 @@
       "Status": {
         "type": "object",
         "properties": {
-          "state": {
-            "type": "string"
-          },
-          "configured_backend": {
-            "type": "string"
-          },
+          "state": { "type": "string" },
+          "configured_backend": { "type": "string" },
           "active_backend": {
             "type": [
               "string",
@@ -4588,39 +3263,24 @@
               "null"
             ]
           },
-          "started_at": {
-            "type": "integer"
-          },
+          "started_at": { "type": "integer" },
           "core_started_at_millis": {
             "type": "integer",
             "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
           },
-          "ready_at": {
-            "type": "integer"
-          },
+          "ready_at": { "type": "integer" },
           "uptime_seconds": {
             "type": "integer",
             "description": "运行秒数"
           },
-          "error": {
-            "type": "string"
-          },
-          "outbound_mode": {
-            "type": "string"
-          },
-          "configured_outbound_mode": {
-            "type": "string"
-          },
+          "error": { "type": "string" },
+          "outbound_mode": { "type": "string" },
+          "configured_outbound_mode": { "type": "string" },
           "available_outbound_modes": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           },
-          "memory_bytes": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "memory_percent": { "$ref": "#/components/schemas/CoreMemoryPercent" },
           "process_cpu_ticks": {
             "type": "integer",
             "minimum": 0
@@ -4629,24 +3289,12 @@
             "type": "integer",
             "minimum": 0
           },
-          "cpu_count": {
-            "type": "integer"
-          },
-          "connections_in": {
-            "type": "integer"
-          },
-          "connections_out": {
-            "type": "integer"
-          },
-          "upload_total": {
-            "type": "integer"
-          },
-          "download_total": {
-            "type": "integer"
-          },
-          "worker_state": {
-            "type": "string"
-          },
+          "cpu_count": { "type": "integer" },
+          "connections_in": { "type": "integer" },
+          "connections_out": { "type": "integer" },
+          "upload_total": { "type": "integer" },
+          "download_total": { "type": "integer" },
+          "worker_state": { "type": "string" },
           "worker_pid": {
             "type": [
               "integer",
@@ -4667,7 +3315,7 @@
           "outbound_mode",
           "configured_outbound_mode",
           "available_outbound_modes",
-          "memory_bytes",
+          "memory_percent",
           "process_cpu_ticks",
           "system_cpu_ticks",
           "cpu_count",
@@ -4679,40 +3327,26 @@
           "worker_pid"
         ]
       },
+      "CoreMemoryPercent": {
+        "type": ["number", "null"],
+        "minimum": 0,
+        "description": "sing-box 已用内存占设备总内存的百分比，不是整机已用内存。缺少有效采样或总内存时为 null。"
+      },
       "TrafficStats": {
         "type": "object",
         "properties": {
-          "memory": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "goroutines": {
-            "type": "integer"
-          },
-          "connections_in": {
-            "type": "integer"
-          },
-          "connections_out": {
-            "type": "integer"
-          },
-          "traffic_available": {
-            "type": "boolean"
-          },
-          "uplink": {
-            "type": "integer"
-          },
-          "downlink": {
-            "type": "integer"
-          },
-          "uplink_total": {
-            "type": "integer"
-          },
-          "downlink_total": {
-            "type": "integer"
-          }
+          "memory_percent": { "$ref": "#/components/schemas/CoreMemoryPercent" },
+          "goroutines": { "type": "integer" },
+          "connections_in": { "type": "integer" },
+          "connections_out": { "type": "integer" },
+          "traffic_available": { "type": "boolean" },
+          "uplink": { "type": "integer" },
+          "downlink": { "type": "integer" },
+          "uplink_total": { "type": "integer" },
+          "downlink_total": { "type": "integer" }
         },
         "required": [
-          "memory",
+          "memory_percent",
           "goroutines",
           "connections_in",
           "connections_out",
@@ -4726,18 +3360,10 @@
       "AppPolicy": {
         "type": "object",
         "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "mode": {
-            "type": "string"
-          },
-          "proxy_apps": {
-            "type": "string"
-          },
-          "bypass_apps": {
-            "type": "string"
-          }
+          "enabled": { "type": "boolean" },
+          "mode": { "type": "string" },
+          "proxy_apps": { "type": "string" },
+          "bypass_apps": { "type": "string" }
         },
         "required": [
           "enabled",
@@ -4749,15 +3375,9 @@
       "ExportedNode": {
         "type": "object",
         "properties": {
-          "tag": {
-            "type": "string"
-          },
-          "protocol": {
-            "type": "string"
-          },
-          "link": {
-            "type": "string"
-          }
+          "tag": { "type": "string" },
+          "protocol": { "type": "string" },
+          "link": { "type": "string" }
         },
         "required": [
           "tag",
@@ -4772,34 +3392,18 @@
             "type": "string",
             "description": "资源分组 ID"
           },
-          "node_count": {
-            "type": "integer"
-          },
+          "node_count": { "type": "integer" },
           "revision": {
             "type": "integer",
             "description": "修订标识；配置写入须原样传回"
           },
-          "not_modified": {
-            "type": "boolean"
-          },
-          "structure_changed": {
-            "type": "boolean"
-          },
-          "used_proxy": {
-            "type": "boolean"
-          },
-          "persisted": {
-            "type": "boolean"
-          },
-          "runtime_synced": {
-            "type": "boolean"
-          },
-          "runtime_sync_state": {
-            "type": "string"
-          },
-          "runtime_sync_pending": {
-            "type": "boolean"
-          }
+          "not_modified": { "type": "boolean" },
+          "structure_changed": { "type": "boolean" },
+          "used_proxy": { "type": "boolean" },
+          "persisted": { "type": "boolean" },
+          "runtime_synced": { "type": "boolean" },
+          "runtime_sync_state": { "type": "string" },
+          "runtime_sync_pending": { "type": "boolean" }
         },
         "required": [
           "group_id",
@@ -4817,18 +3421,10 @@
       "Diagnostic": {
         "type": "object",
         "properties": {
-          "index": {
-            "type": "integer"
-          },
-          "source": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
+          "index": { "type": "integer" },
+          "source": { "type": "string" },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
         },
         "required": [
           "code",
@@ -4868,33 +3464,32 @@
       "Info": {
         "type": "object",
         "properties": {
-          "api_version": {
-            "type": "integer"
-          },
-          "version": {
-            "type": "string"
-          },
-          "version_code": {
-            "type": "string"
-          },
-          "instance_id": {
-            "type": "string"
-          },
-          "pid": {
-            "type": "integer"
-          },
-          "platform": {
-            "type": "string"
+          "api_version": { "type": "integer" },
+          "version": { "type": "string" },
+          "version_code": { "type": "string" },
+          "instance_id": { "type": "string" },
+          "pid": { "type": "integer" },
+          "platform": { "type": "string" },
+          "interfaces": { "type": "array", "items": { "type": "string" }, "description": "Android 宿主入站过滤可选的网络接口名称；不可用时省略。" },
+          "device_ipv4": {
+            "type": "string",
+            "format": "ipv4",
+            "description": "模块宿主可用网卡的私网或链路本地 IPv4，优先默认网络接口；与请求地址无关，无可用地址时省略。"
           },
           "capabilities": {
-            "type": "array",
-            "items": {
-              "type": "string"
+            "type": "object",
+            "description": "客户端按当前宿主实际支持的能力展示功能，不根据操作系统名称推断。",
+            "required": ["inbound_backends", "app_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
+            "properties": {
+              "inbound_backends": { "type": "array", "items": { "type": "string", "enum": ["ebpf", "tun"] }, "minItems": 1, "uniqueItems": true },
+              "app_proxy": { "type": "boolean" },
+              "network_matching": { "type": "boolean" },
+              "auto_start": { "type": "boolean" },
+              "tun_auto_redirect": { "type": "boolean" },
+              "tun_fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1, "description": "受管 TUN 允许的字段。省略表示不额外限制内核原生字段。" }
             }
           },
-          "memory": {
-            "$ref": "#/components/schemas/Memory"
-          }
+          "memory": { "$ref": "#/components/schemas/Memory" }
         },
         "required": [
           "api_version",
@@ -4937,9 +3532,7 @@
       "Config": {
         "type": "object",
         "properties": {
-          "target": {
-            "type": "string"
-          },
+          "target": { "type": "string" },
           "content": {
             "type": "string",
             "description": "原始文本，不接受设备文件路径"
@@ -4958,9 +3551,7 @@
       "ConfigResult": {
         "type": "object",
         "properties": {
-          "target": {
-            "type": "string"
-          },
+          "target": { "type": "string" },
           "revision": {
             "type": "string",
             "description": "修订标识；配置写入须原样传回"
@@ -4992,12 +3583,8 @@
       "Select": {
         "type": "object",
         "properties": {
-          "group_tag": {
-            "type": "string"
-          },
-          "member_tag": {
-            "type": "string"
-          },
+          "group_tag": { "type": "string" },
+          "member_tag": { "type": "string" },
           "core_started_at_millis": {
             "type": "integer",
             "description": "核心实例 Unix 毫秒；0 表示未确认或停服"
@@ -5013,9 +3600,7 @@
       "ModeWrite": {
         "type": "object",
         "properties": {
-          "mode": {
-            "type": "string"
-          }
+          "mode": { "type": "string" }
         },
         "required": [
           "mode"
@@ -5082,9 +3667,7 @@
         "properties": {
           "ssids": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": { "type": "string" }
           }
         },
         "required": [
@@ -5103,9 +3686,7 @@
               "shared"
             ]
           },
-          "raw": {
-            "type": "boolean"
-          }
+          "raw": { "type": "boolean" }
         },
         "required": [],
         "additionalProperties": false
@@ -5113,19 +3694,13 @@
       "ProbeResult": {
         "type": "object",
         "properties": {
-          "mode": {
-            "type": "string"
-          },
-          "raw": {
-            "type": "boolean"
-          },
+          "mode": { "type": "string" },
+          "raw": { "type": "boolean" },
           "content": {
             "type": "string",
             "description": "原始文本，不接受设备文件路径"
           },
-          "report": {
-            "$ref": "#/components/schemas/ProbeReport"
-          }
+          "report": { "$ref": "#/components/schemas/ProbeReport" }
         },
         "required": [
           "mode",
@@ -5139,9 +3714,7 @@
         "properties": {
           "users": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/User"
-            }
+            "items": { "$ref": "#/components/schemas/User" }
           }
         },
         "required": [
@@ -5151,21 +3724,15 @@
       "User": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
           "revision": {
             "type": "string",
             "description": "修订标识；配置写入须原样传回"
           },
           "apps": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/App"
-            }
+            "items": { "$ref": "#/components/schemas/App" }
           }
         },
         "required": [
@@ -5178,31 +3745,14 @@
       "App": {
         "type": "object",
         "properties": {
-          "package_name": {
-            "type": "string"
-          },
-          "uid": {
-            "type": "integer"
-          },
-          "label": {
-            "type": "string"
-          },
-          "system": {
-            "type": "boolean"
-          },
-          "version_code": {
-            "type": "integer"
-          },
-          "last_update_time": {
-            "type": "integer"
-          },
-          "icon_key": {
-            "type": "string"
-          },
-          "domestic": {
-            "type": "boolean",
-            "description": "仅 smart=true 时返回，启发式判断是否为国内应用"
-          }
+          "package_name": { "type": "string" },
+          "uid": { "type": "integer" },
+          "label": { "type": "string" },
+          "system": { "type": "boolean" },
+          "version_code": { "type": "integer" },
+          "last_update_time": { "type": "integer" },
+          "icon_key": { "type": "string" },
+          "domestic": { "type": "boolean", "description": "仅 smart=true 时返回，启发式判断是否为国内应用" }
         },
         "required": [
           "package_name",
@@ -5217,9 +3767,7 @@
       "GroupID": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          }
+          "id": { "type": "string" }
         },
         "required": [
           "id"
@@ -5228,12 +3776,8 @@
       "Cancel": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "requested": {
-            "type": "boolean"
-          }
+          "id": { "type": "string" },
+          "requested": { "type": "boolean" }
         },
         "required": [
           "id",
@@ -5243,9 +3787,7 @@
       "LogKind": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string"
-          }
+          "kind": { "type": "string" }
         },
         "required": [
           "kind"
@@ -5254,39 +3796,25 @@
       "Progress": {
         "type": "object",
         "properties": {
-          "schema": {
-            "type": "integer"
-          },
+          "schema": { "type": "integer" },
           "group_id": {
             "type": "string",
             "description": "资源分组 ID"
           },
-          "stage": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          }
+          "stage": { "type": "string" },
+          "message": { "type": "string" },
+          "updated_at": { "type": "string" }
         },
         "required": []
       },
       "GroupProgress": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
+          "id": { "type": "string" },
           "progress": {
             "anyOf": [
-              {
-                "$ref": "#/components/schemas/Progress"
-              },
-              {
-                "type": "null"
-              }
+              { "$ref": "#/components/schemas/Progress" },
+              { "type": "null" }
             ]
           }
         },
@@ -5298,16 +3826,12 @@
       "Traffic": {
         "type": "object",
         "properties": {
-          "available": {
-            "type": "boolean"
-          },
+          "available": { "type": "boolean" },
           "started_at_millis": {
             "type": "integer",
             "description": "核心启动 Unix 毫秒"
           },
-          "status": {
-            "$ref": "#/components/schemas/TrafficStats"
-          },
+          "status": { "$ref": "#/components/schemas/TrafficStats" },
           "process_cpu_ticks": {
             "type": "integer",
             "minimum": 0
@@ -5316,9 +3840,7 @@
             "type": "integer",
             "minimum": 0
           },
-          "cpu_count": {
-            "type": "integer"
-          }
+          "cpu_count": { "type": "integer" }
         },
         "required": [
           "available"
@@ -5326,16 +3848,12 @@
         "oneOf": [
           {
             "properties": {
-              "available": {
-                "const": false
-              }
+              "available": { "const": false }
             }
           },
           {
             "properties": {
-              "available": {
-                "const": true
-              }
+              "available": { "const": true }
             },
             "required": [
               "status",
@@ -5350,47 +3868,25 @@
       "Settings": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "interval_source": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "user_agent": {
-            "type": "string"
-          },
-          "hwid": {
-            "type": "string"
-          },
+          "id": { "type": "string" },
+          "interval_source": { "type": "string" },
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
           "custom_headers": {
             "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
+            "additionalProperties": { "type": "string" },
             "description": "请求头，可能包含凭据"
           },
-          "auto_update": {
-            "type": "boolean"
-          },
+          "auto_update": { "type": "boolean" },
           "update_interval_seconds": {
             "type": "integer",
             "description": "更新间隔（秒）"
           },
-          "update_via_proxy": {
-            "type": "string"
-          },
-          "include": {
-            "type": "string"
-          },
-          "exclude": {
-            "type": "string"
-          },
+          "update_via_proxy": { "type": "string" },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
           "allow_insecure": {
             "type": "boolean",
             "description": "是否允许跳过证书验证"
@@ -5420,28 +3916,16 @@
       "EditSubscription": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "user_agent": {
-            "type": "string"
-          },
-          "hwid": {
-            "type": "string"
-          },
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
           "custom_headers": {
             "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
+            "additionalProperties": { "type": "string" },
             "description": "请求头，可能包含凭据"
           },
-          "auto_update": {
-            "type": "boolean"
-          },
+          "auto_update": { "type": "boolean" },
           "update_interval_seconds": {
             "type": "integer",
             "description": "更新间隔（秒）",
@@ -5455,12 +3939,8 @@
               "never"
             ]
           },
-          "include": {
-            "type": "string"
-          },
-          "exclude": {
-            "type": "string"
-          },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
           "allow_insecure": {
             "type": "boolean",
             "description": "是否允许跳过证书验证"
@@ -5477,28 +3957,16 @@
       "NewSubscription": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "user_agent": {
-            "type": "string"
-          },
-          "hwid": {
-            "type": "string"
-          },
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "user_agent": { "type": "string" },
+          "hwid": { "type": "string" },
           "custom_headers": {
             "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
+            "additionalProperties": { "type": "string" },
             "description": "请求头，可能包含凭据"
           },
-          "auto_update": {
-            "type": "boolean"
-          },
+          "auto_update": { "type": "boolean" },
           "update_interval_seconds": {
             "type": "integer",
             "description": "更新间隔（秒）",
@@ -5512,12 +3980,8 @@
               "never"
             ]
           },
-          "include": {
-            "type": "string"
-          },
-          "exclude": {
-            "type": "string"
-          },
+          "include": { "type": "string" },
+          "exclude": { "type": "string" },
           "allow_insecure": {
             "type": "boolean",
             "description": "是否允许跳过证书验证"
@@ -5536,18 +4000,10 @@
       "Error": {
         "type": "object",
         "properties": {
-          "schema": {
-            "const": 1
-          },
-          "ok": {
-            "const": false
-          },
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
+          "schema": { "const": 1 },
+          "ok": { "const": false },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
           "data": {
             "description": "可选诊断详情、已持久化标志或部分结果；没有详情时为 null。"
           }
@@ -5566,9 +4022,7 @@
         "description": "请求失败。依据 HTTP 状态与 code 分支，不解析 message。",
         "content": {
           "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
+            "schema": { "$ref": "#/components/schemas/Error" },
             "example": {
               "schema": 1,
               "ok": false,

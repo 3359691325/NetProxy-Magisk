@@ -7,7 +7,7 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-MODULE_DIR="$ROOT/src/module"
+MODULE_DIR="$ROOT/src/packaging/android"
 
 #######################################
 # 检查所有保留 Shell 的语法
@@ -69,7 +69,7 @@ check_mksh_compatible_helpers() {
 check_removed_legacy_ebpf_assets() {
   [ ! -e "$MODULE_DIR/bin/bpftool" ]
   ! grep -Rqi 'fakeip\|fake-ip\|198\.18\.0\.0/15\|fc00::/18\|store_fakeip' \
-    "$MODULE_DIR/config/singbox/config.json"
+    "$ROOT/src/defaults/config/singbox/config.json"
 }
 
 #######################################
@@ -77,8 +77,8 @@ check_removed_legacy_ebpf_assets() {
 # 返回: 0=通过，1=默认布局或安装锁仍使用旧路径。
 #######################################
 check_inbound_layout() {
-  [ -s "$MODULE_DIR/config/singbox/inbound.json" ]
-  [ ! -e "$MODULE_DIR/config/ebpf/ebpf.conf" ]
+  [ -s "$ROOT/src/defaults/inbound/android.json" ]
+  [ ! -e "$ROOT/src/defaults/config/ebpf/ebpf.conf" ]
   grep -Fq 'config/singbox/inbound.json.lock' "$MODULE_DIR/customize.sh"
   ! grep -q 'config/ebpf\|ebpf.conf' "$MODULE_DIR/customize.sh"
 }
@@ -88,9 +88,9 @@ check_inbound_layout() {
 # 返回: 0=通过，1=默认模块配置或安装锁仍使用旧路径。
 #######################################
 check_module_layout() {
-  [ -s "$MODULE_DIR/config/module.json" ]
-  [ ! -e "$MODULE_DIR/config/module.conf" ]
-  grep -Fq 'config/module.json.lock' "$MODULE_DIR/customize.sh"
+  [ -s "$ROOT/src/defaults/config/netproxy.json" ]
+  [ ! -e "$ROOT/src/defaults/config/module.conf" ]
+  grep -Fq '"$USER_HOME/config/netproxy.json.lock"' "$MODULE_DIR/customize.sh"
   ! grep -Fq 'module.conf' "$MODULE_DIR/customize.sh"
 }
 
@@ -103,7 +103,7 @@ check_worker_lifecycle() {
   ! grep -q 'pkill -f\|__internal' "$MODULE_DIR/customize.sh"
   ! grep -q 'sync_to_live\|restart_proxy_if_needed' "$MODULE_DIR/customize.sh"
   grep -q 'schedule_hot_update' "$MODULE_DIR/customize.sh"
-  grep -q 'with_user_data_locks commit_hot_update' "$MODULE_DIR/customize.sh"
+  grep -q 'with_user_data_locks prepare_home' "$MODULE_DIR/customize.sh"
 }
 
 #######################################
@@ -113,12 +113,16 @@ check_install_choices() {
   grep -q 'choose_install_mode' "$MODULE_DIR/customize.sh"
   grep -q '保留现有数据' "$MODULE_DIR/customize.sh"
   grep -q '全新安装' "$MODULE_DIR/customize.sh"
-  grep -q 'migrate-config' "$MODULE_DIR/customize.sh"
+  grep -q '仅保留节点与订阅' "$MODULE_DIR/customize.sh"
   grep -q 'install_bundled_manager' "$MODULE_DIR/customize.sh"
   grep -q 'print_title "安装 NetProxy 管理器"' "$MODULE_DIR/customize.sh"
   grep -q '\[ -s "\$MODPATH/NetProxy.apk" \]' "$MODULE_DIR/customize.sh"
   grep -q 'pm install -r "\$MODPATH/NetProxy.apk"' "$MODULE_DIR/customize.sh"
+  grep -q '10 秒未操作，默认选择' "$MODULE_DIR/customize.sh"
+  grep -q 'choose_volume_option 10 "安装或更新管理器" "跳过管理器安装"' "$MODULE_DIR/customize.sh"
+  ! grep -q '\[音量-\] 跳过' "$MODULE_DIR/customize.sh"
   ! grep -q 'am start -a android.intent.action.VIEW' "$MODULE_DIR/customize.sh"
+  grep -q 'getevent -lq > "\$INSTALL_TMP/keys"' "$MODULE_DIR/customize.sh"
 }
 
 #######################################
