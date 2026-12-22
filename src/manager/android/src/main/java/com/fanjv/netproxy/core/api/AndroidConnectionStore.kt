@@ -6,7 +6,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 internal fun androidConnectionStore(context: Context): ConnectionStore {
-    val file = AtomicFile(File(context.noBackupFilesDir, "module-http.json"))
+    val file = AtomicFile(File(context.noBackupFilesDir, "module-http-v9.json"))
     return ConnectionStore(
         readContent = {
             val input = try { file.openRead() } catch (_: FileNotFoundException) { null }

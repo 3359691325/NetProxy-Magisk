@@ -91,8 +91,19 @@ func createLegacyV8Fixture(t *testing.T) string {
     "cache_file": {
       "enabled": true,
       "path": "/data/adb/modules/netproxy/data/singbox/cache.db"
+    },
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090"
     }
   },
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9090,
+      "secret": "NETPROXY"
+    }
+  ],
   "route": {
     "find_process": true,
     "rules": [
@@ -178,6 +189,12 @@ func TestMigrateLegacyV8Preserve(t *testing.T) {
 	}
 	if !strings.Contains(sbText, "api.sun.weather.com") || !strings.Contains(sbText, "./rules/custom/my.srs") {
 		t.Fatalf("sing-box custom rules not preserved: %s", sbText)
+	}
+	if !strings.Contains(sbText, `"listen_port": 9091`) || strings.Contains(sbText, `: 9090`) {
+		t.Fatalf("sing-box api service port 9090 not migrated to 9091: %s", sbText)
+	}
+	if !strings.Contains(sbText, `"external_controller": "127.0.0.1:9092"`) {
+		t.Fatalf("sing-box clash_api port 9090 not migrated to 9092: %s", sbText)
 	}
 
 	if _, err := os.Stat(filepath.Join(pending, "config", "singbox", "rules", "custom", "my.srs")); err != nil {

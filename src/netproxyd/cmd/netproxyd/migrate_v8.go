@@ -220,12 +220,45 @@ func migrateV8SingBoxConfigJSON(content []byte) ([]byte, error) {
 	if rawExp, ok := root["experimental"]; ok {
 		var experimental map[string]any
 		if err := json.Unmarshal(rawExp, &experimental); err == nil && experimental != nil {
+			expChanged := false
 			if cacheFile, ok := experimental["cache_file"].(map[string]any); ok {
 				if pathVal, ok := cacheFile["path"].(string); ok && strings.HasPrefix(pathVal, legacyV8ModuleRootPrefix) {
 					cacheFile["path"] = v9RelativeSingBoxCacheDB
-					if encoded, err := json.Marshal(experimental, json.Deterministic(true)); err == nil {
-						root["experimental"] = encoded
+					expChanged = true
+				}
+			}
+			if clashAPI, ok := experimental["clash_api"].(map[string]any); ok {
+				if ctrl, ok := clashAPI["external_controller"].(string); ok && strings.HasSuffix(ctrl, ":9090") {
+					clashAPI["external_controller"] = strings.TrimSuffix(ctrl, ":9090") + ":9092"
+					expChanged = true
+				}
+			}
+			if expChanged {
+				if encoded, err := json.Marshal(experimental, json.Deterministic(true)); err == nil {
+					root["experimental"] = encoded
+				}
+			}
+		}
+	}
+	if rawServices, ok := root["services"]; ok {
+		var services []any
+		if err := json.Unmarshal(rawServices, &services); err == nil && len(services) > 0 {
+			changed := false
+			for _, item := range services {
+				svc, ok := item.(map[string]any)
+				if !ok {
+					continue
+				}
+				if svcType, _ := svc["type"].(string); svcType == "api" {
+					if port, ok := svc["listen_port"].(float64); ok && int(port) == 9090 {
+						svc["listen_port"] = 9091
+						changed = true
 					}
+				}
+			}
+			if changed {
+				if encoded, err := json.Marshal(services, json.Deterministic(true)); err == nil {
+					root["services"] = encoded
 				}
 			}
 		}
