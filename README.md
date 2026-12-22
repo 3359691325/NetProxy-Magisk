@@ -96,7 +96,7 @@ NetProxy 是面向已 Root Android 设备的系统级透明代理模块，支持
 
 ```text
 src/module/          模块安装与运行文件
-src/native/netproxy/ Go 原生组件
+src/netproxyd/ Go 原生组件
 src/android/         Android 管理器
 docs/                用户文档站
 tests/               契约与回归测试
