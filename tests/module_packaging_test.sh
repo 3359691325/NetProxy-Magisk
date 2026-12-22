@@ -76,7 +76,7 @@ for target in linux windows; do
   assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_PROJECT_TOKEN'
   assert_contains "$ROOT/.github/workflows/build-$target.yml" 'vars.POSTHOG_HOST'
 done
-assert_contains "$BUILD_ACTION" "NETPROXY_TELEMETRY_REQUIRED: '1'"
+assert_contains "$BUILD_ACTION" "NETPROXY_TELEMETRY_REQUIRED: \${{ inputs.posthog-project-token != '' && inputs.posthog-host != '' && '1' || '0' }}"
 assert_contains "$BUILD_ACTION" 'POSTHOG_PROJECT_TOKEN: ${{ inputs.posthog-project-token }}'
 assert_contains "$BUILD_ACTION" 'POSTHOG_HOST: ${{ inputs.posthog-host }}'
 assert_contains "$SHARED_WORKFLOW" 'posthog-project-token: ${{ vars.POSTHOG_PROJECT_TOKEN }}'
