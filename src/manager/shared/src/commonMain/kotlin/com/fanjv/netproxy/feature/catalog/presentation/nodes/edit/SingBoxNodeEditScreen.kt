@@ -25,7 +25,9 @@ import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.CatalogNodesViewModel
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.ActionButtons
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.ServerConfigSection
@@ -52,6 +54,7 @@ fun SingBoxNodeEditScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = rememberAppSnackbarHostState()
     var notice by remember { mutableStateOf("") }
@@ -100,7 +103,7 @@ fun SingBoxNodeEditScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(
                     title = stringResource(Res.string.edit_node),
                     scrollBehavior = scrollBehavior,
@@ -144,7 +147,7 @@ fun SingBoxNodeEditScreen(
             }
         }
     ) { innerPadding ->
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        Box(modifier = Modifier.captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()

@@ -28,7 +28,9 @@ import com.fanjv.netproxy.core.ui.component.AdaptiveTopAppBar
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
 import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
 import com.fanjv.netproxy.feature.routing.model.RuleInputError
@@ -50,9 +52,10 @@ internal fun RoutingPage(
 ) {
     val scroll = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     Scaffold(
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(
                     title = title,
                     navigationIcon = { BackIconButton(onClick = onBack) },
@@ -67,7 +70,7 @@ internal fun RoutingPage(
         val direction = LocalLayoutDirection.current
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))
+            modifier = Modifier.fillMaxSize().captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))
                 .imePadding().scrollEndHaptic().appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),

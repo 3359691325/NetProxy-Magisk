@@ -30,7 +30,9 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.WarningCard
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.formatOneDecimal
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -59,6 +61,7 @@ fun CatalogDashboardContent(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val noModuleMessage =
         if (availability?.state == ApiConnectionState.UNAUTHORIZED) stringResource(Res.string.module_key_rejected)
         else "${stringResource(Res.string.no_module_title)}\n${stringResource(Res.string.no_module_summary)}"
@@ -83,7 +86,7 @@ fun CatalogDashboardContent(
             AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
         },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 TopAppBar(
                     title = stringResource(Res.string.dashboard),
                     scrollBehavior = scrollBehavior
@@ -92,7 +95,7 @@ fun CatalogDashboardContent(
         },
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        Box(modifier = Modifier.captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()

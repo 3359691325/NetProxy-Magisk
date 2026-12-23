@@ -27,14 +27,15 @@ fun HostPage(
         }
     } else {
         val backdrop = rememberBlurBackdrop()
+        val liquidBackdrop = rememberLiquidGlassBackdrop()
         Scaffold(topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(title = stringResource(title),
                     navigationIcon = { BackIconButton(onClick = onBack) })
             }
         }) { padding ->
             ContentStatus(padding, stringResource(unavailable), loading = availability == null,
-                modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                modifier = Modifier.captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier))
         }
     }
 }

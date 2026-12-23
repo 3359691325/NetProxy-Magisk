@@ -108,7 +108,7 @@ fun AppBarButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composa
     if (glassConfig.style != GlassBlurStyle.OFF) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(GlassTopAppBarDefaults.ButtonSize)
                 .clip(CircleShape)
                 .liquidGlassSurface(cornerRadius = 999.dp)
                 .then(if (enabled) Modifier else Modifier.semantics { disabled() })
@@ -225,11 +225,26 @@ fun AppSheetMoreMenu(entry: DropdownEntry, description: String) {
     val anchor = rememberGlassPopupAnchor()
     val icon = MiuixIcons.Symbol.More.toImageVector()
     val backdrop = glassBackdrop(LocalManagerBackdrop.current)
-    GlassIconButton(
-        onClick = { expanded.value = !expanded.value },
-        modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
-    ) {
-        Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+    val glassConfig = LocalGlassNavConfig.current
+    if (glassConfig.style != GlassBlurStyle.OFF) {
+        Box(
+            modifier = Modifier
+                .size(GlassTopAppBarDefaults.ButtonSize)
+                .glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)
+                .clip(CircleShape)
+                .liquidGlassSurface(cornerRadius = 999.dp)
+                .clickable(role = Role.Button) { expanded.value = !expanded.value },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+        }
+    } else {
+        GlassIconButton(
+            onClick = { expanded.value = !expanded.value },
+            modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
+        ) {
+            Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+        }
     }
     // 在弹窗外承载菜单，避免被标题按钮的尺寸裁剪。
     PopupLayout(visible = expanded, enableWindowDim = false, enableBackHandler = false) {
@@ -253,13 +268,28 @@ fun ManagerMenu(
     var expanded by remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
     val scene = rememberBlurBackdrop()
+    val glassConfig = LocalGlassNavConfig.current
     Box(Modifier.fillMaxSize()) {
         // 采样只包含页面和锚点，不包含浮层本身。
         Box(Modifier.fillMaxSize().then(if (scene == null) Modifier else Modifier.layerBackdrop(scene))) {
             page {
-                GlassIconButton(onClick = { expanded = !expanded },
-                    modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)) {
-                    Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+                if (glassConfig.style != GlassBlurStyle.OFF) {
+                    Box(
+                        modifier = Modifier
+                            .size(GlassTopAppBarDefaults.ButtonSize)
+                            .glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)
+                            .clip(CircleShape)
+                            .liquidGlassSurface(cornerRadius = 999.dp)
+                            .clickable(role = Role.Button) { expanded = !expanded },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+                    }
+                } else {
+                    GlassIconButton(onClick = { expanded = !expanded },
+                        modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true)) {
+                        Icon(icon, description, Modifier.glassPopupAnchorContent(anchor), tint = colorScheme.onSurface)
+                    }
                 }
             }
         }

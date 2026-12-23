@@ -48,7 +48,9 @@ import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
 import com.fanjv.netproxy.core.ui.component.ManagerWindow
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.managerPaneInsets
 import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import com.fanjv.netproxy.feature.about.presentation.effect.AboutBackground
@@ -118,10 +120,11 @@ private fun AboutScreenContent(
     }
 
     val barBlurBackdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
 
     Scaffold(
         topBar = {
-            BlurredBar(backdrop = barBlurBackdrop) {
+            BlurredBar(backdrop = barBlurBackdrop, liquidBackdrop = liquidBackdrop) {
                 TopAppBar(
                     compact = true,
                     modifier = managerPaneInsets(),
@@ -138,11 +141,9 @@ private fun AboutScreenContent(
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
         Box(
-            modifier = if (barBlurBackdrop != null) {
-                Modifier.layerBackdrop(barBlurBackdrop)
-            } else {
-                Modifier
-            },
+            modifier = Modifier
+                .captureLiquidGlassBackdrop(liquidBackdrop)
+                .then(if (barBlurBackdrop != null) Modifier.layerBackdrop(barBlurBackdrop) else Modifier),
         ) {
             AboutContent(
                 state = state,
