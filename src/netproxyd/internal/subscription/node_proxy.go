@@ -63,10 +63,17 @@ func findCatalogNodeOutbound(ctx context.Context, root, nodeRef string) (map[str
 		if !ok || len(selected.Outbounds) == 0 {
 			continue
 		}
-		var outbound map[string]any
-		if err := json.Unmarshal(selected.Outbounds[0], &outbound); err != nil {
+		rawDoc, err := provider.MarshalAllowEmpty(ctx, selected)
+		if err != nil {
+			return nil, fmt.Errorf("序列化节点 %q 配置失败: %w", nodeRef, err)
+		}
+		var parsed struct {
+			Outbounds []map[string]any `json:"outbounds"`
+		}
+		if err := json.Unmarshal(rawDoc, &parsed); err != nil || len(parsed.Outbounds) == 0 {
 			return nil, fmt.Errorf("解析节点 %q 配置失败: %w", nodeRef, err)
 		}
+		outbound := parsed.Outbounds[0]
 		outbound["tag"] = "target"
 		return outbound, nil
 	}

@@ -40,12 +40,6 @@ class SubscriptionEditorViewModel(
         val request = ++generation
         if (routeId != id) _state.value = SubscriptionEditorUiState(id = id)
         routeId = id
-        viewModelScope.launch {
-            val nodes = repository.proxyNodeChoices()
-            if (request == generation && nodes.isNotEmpty()) {
-                _state.update { it.copy(availableProxyNodes = nodes) }
-            }
-        }
         if (id.isBlank()) return
         val snapshot = _state.value
         _state.update { it.copy(loading = true, saved = false) }
@@ -63,6 +57,15 @@ class SubscriptionEditorViewModel(
                 }
             } finally {
                 if (request == generation) _state.update { it.copy(loading = false) }
+            }
+        }
+    }
+
+    fun loadProxyNodeChoices() {
+        viewModelScope.launch {
+            val nodes = repository.proxyNodeChoices()
+            if (nodes.isNotEmpty()) {
+                _state.update { it.copy(availableProxyNodes = nodes) }
             }
         }
     }

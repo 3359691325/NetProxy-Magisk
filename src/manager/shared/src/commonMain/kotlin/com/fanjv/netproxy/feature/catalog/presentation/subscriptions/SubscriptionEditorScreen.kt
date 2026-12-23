@@ -219,7 +219,7 @@ fun SubscriptionEditorScreen(
                                 summary = draft.updateProxyNode.ifBlank {
                                     stringResource(Res.string.subscription_editor_proxy_node_default)
                                 },
-                                onClick = { proxyNodePickerTarget = 0 }
+                                onClick = { viewModel.loadProxyNodeChoices(); proxyNodePickerTarget = 0 }
                             )
                             ArrowPreference(
                                 title = stringResource(Res.string.subscription_editor_proxy_fallback_node),
@@ -228,7 +228,7 @@ fun SubscriptionEditorScreen(
                                 } else {
                                     stringResource(Res.string.subscription_editor_proxy_fallback_hint)
                                 },
-                                onClick = { proxyNodePickerTarget = 1 }
+                                onClick = { viewModel.loadProxyNodeChoices(); proxyNodePickerTarget = 1 }
                             )
                         }
                     }
