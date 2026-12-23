@@ -25,15 +25,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -950,7 +949,7 @@ private fun LocalRuleSetVisualEditor(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Add,
+                                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                                 contentDescription = null,
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(14.dp),
@@ -996,7 +995,7 @@ private fun LocalRuleSetVisualEditor(
                                 )
                                 if (editable) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                                         contentDescription = stringResource(Res.string.common_delete),
                                         tint = colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier
@@ -1111,7 +1110,7 @@ private fun FullConfigVisualEditor(
                         )
                     }
                     Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = if (expanded) MiuixIcons.Symbol.ExpandLess.toImageVector() else MiuixIcons.Symbol.ExpandMore1.toImageVector(),
                         contentDescription = null,
                         tint = colorScheme.onSurfaceVariantSummary,
                     )
@@ -1190,7 +1189,7 @@ private fun ObjectArraySectionBlock(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                         contentDescription = null,
                         tint = colorScheme.primary,
                         modifier = Modifier.size(14.dp),
@@ -1298,21 +1297,21 @@ private fun ObjectArrayInlineList(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (index > 0) {
-                                SmallIconAction(Icons.Rounded.ArrowUpward, colorScheme.onSurfaceVariantSummary) {
+                                SmallIconAction(MiuixIcons.Symbol.ExpandLess.toImageVector(), colorScheme.onSurfaceVariantSummary) {
                                     onItemsChange(SingBoxVisualJsonHelper.moveItem(items, index, index - 1))
                                 }
                             }
                             if (index < items.lastIndex) {
-                                SmallIconAction(Icons.Rounded.ArrowDownward, colorScheme.onSurfaceVariantSummary) {
+                                SmallIconAction(MiuixIcons.Symbol.ExpandMore1.toImageVector(), colorScheme.onSurfaceVariantSummary) {
                                     onItemsChange(SingBoxVisualJsonHelper.moveItem(items, index, index + 1))
                                 }
                             }
                             if (obj != null) {
-                                SmallIconAction(Icons.Rounded.Edit, colorScheme.primary) {
+                                SmallIconAction(MiuixIcons.Symbol.Edit.toImageVector(), colorScheme.primary) {
                                     editingIndex = index
                                 }
                             }
-                            SmallIconAction(Icons.Rounded.Delete, TelegramBadgeColors.Red) {
+                            SmallIconAction(MiuixIcons.Symbol.Delete.toImageVector(), TelegramBadgeColors.Red) {
                                 onItemsChange(items.filterIndexed { i, _ -> i != index })
                             }
                         }
@@ -1605,7 +1604,7 @@ private fun VisualEditableTextRow(
         }
         if (editable) {
             Icon(
-                imageVector = Icons.Rounded.Edit,
+                imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                 contentDescription = null,
                 tint = colorScheme.primary,
                 modifier = Modifier.size(16.dp),

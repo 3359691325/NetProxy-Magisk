@@ -5,9 +5,7 @@ import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -588,7 +586,7 @@ private fun ResourceOverviewCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                         contentDescription = null,
                         tint = if (busy) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
                         modifier = Modifier.size(16.dp),
@@ -614,7 +612,7 @@ private fun ResourceOverviewCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                     contentDescription = null,
                     tint = colorScheme.onSurface,
                     modifier = Modifier.size(16.dp),

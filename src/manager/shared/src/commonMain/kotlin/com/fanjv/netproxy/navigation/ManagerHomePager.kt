@@ -65,7 +65,7 @@ internal fun ManagerHomeScaffold(
     val captureLayer = if (useLensCapture) rememberGraphicsLayer() else null
     var contentRootOffset by remember { mutableStateOf(Offset.Zero) }
     val lensState = remember(captureLayer) {
-        captureLayer?.let { LiquidGlassBackdropState(it) { contentRootOffset } }
+        captureLayer?.let { LiquidGlassBackdropState(layer = it, rootOffset = { contentRootOffset }) }
     }
 
     CompositionLocalProvider(LocalLiquidGlassBackdrop provides lensState) {

@@ -50,9 +50,7 @@ import com.fanjv.netproxy.core.ui.component.liquidGlassSurface
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.verticalScroll
@@ -107,7 +105,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -417,7 +417,7 @@ fun SingBoxJsonEditScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
-                                    imageVector = if (isVisualMode) Icons.Rounded.Code else Icons.Rounded.Tune,
+                                    imageVector = if (isVisualMode) MiuixIcons.Symbol.Document.toImageVector() else MiuixIcons.Symbol.Settings.toImageVector(),
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(15.dp),

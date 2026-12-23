@@ -707,28 +707,49 @@ actual fun Modifier.liquidGlassSurface(
 
     val rimBorderColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.65f)
 
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || activeBackdrop == null) {
-        // 无独立背景捕获层或 Android 13 以下：仅保留通透微光与 0.75dp 玻璃亮边，不叠加灰底。
-        val veilColor = when (glassConfig.style) {
-            GlassBlurStyle.TINTED -> primaryColor.copy(alpha = if (isDark) 0.14f else 0.10f)
-            GlassBlurStyle.FROSTED -> Color.White.copy(alpha = if (isDark) 0.14f else 0.44f)
-            GlassBlurStyle.CRYSTAL -> Color.White.copy(alpha = if (isDark) 0.06f else 0.24f)
-            else -> Color.White.copy(alpha = if (isDark) 0.10f else 0.34f)
-        }
-        return this.drawBehind {
-            val r = min(with(density) { cornerRadius.toPx() }, min(size.width, size.height) / 2f)
-            drawRoundRect(color = veilColor, cornerRadius = CornerRadius(r, r))
-            val strokeW = with(density) { 0.75.dp.toPx() }
-            drawRoundRect(
-                color = rimBorderColor,
-                topLeft = Offset(strokeW / 2f, strokeW / 2f),
-                size = Size(size.width - strokeW, size.height - strokeW),
-                cornerRadius = CornerRadius(r, r),
-                style = Stroke(width = strokeW),
-            )
-        }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activeBackdrop != null) {
+        return this.liquidGlassSurfaceApi33(
+            cornerRadius = cornerRadius,
+            activeBackdrop = activeBackdrop,
+            glassConfig = glassConfig,
+            primaryColor = primaryColor,
+            isDark = isDark,
+            rimBorderColor = rimBorderColor,
+        )
     }
 
+    // 无独立背景捕获层或 Android 13 以下：仅保留通透微光与 0.75dp 玻璃亮边，不叠加灰底。
+    val veilColor = when (glassConfig.style) {
+        GlassBlurStyle.TINTED -> primaryColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+        GlassBlurStyle.FROSTED -> Color.White.copy(alpha = if (isDark) 0.14f else 0.44f)
+        GlassBlurStyle.CRYSTAL -> Color.White.copy(alpha = if (isDark) 0.06f else 0.24f)
+        else -> Color.White.copy(alpha = if (isDark) 0.10f else 0.34f)
+    }
+    return this.drawBehind {
+        val r = min(with(density) { cornerRadius.toPx() }, min(size.width, size.height) / 2f)
+        drawRoundRect(color = veilColor, cornerRadius = CornerRadius(r, r))
+        val strokeW = with(density) { 0.75.dp.toPx() }
+        drawRoundRect(
+            color = rimBorderColor,
+            topLeft = Offset(strokeW / 2f, strokeW / 2f),
+            size = Size(size.width - strokeW, size.height - strokeW),
+            cornerRadius = CornerRadius(r, r),
+            style = Stroke(width = strokeW),
+        )
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun Modifier.liquidGlassSurfaceApi33(
+    cornerRadius: Dp,
+    activeBackdrop: LiquidGlassBackdropState,
+    glassConfig: GlassNavConfig,
+    primaryColor: Color,
+    isDark: Boolean,
+    rimBorderColor: Color,
+): Modifier {
+    val density = LocalDensity.current
     val holder = remember { ComposeLiquidLensHolder() }
     DisposableEffect(holder) { onDispose { holder.release() } }
     var surfaceRootOffset by remember { mutableStateOf(Offset.Zero) }

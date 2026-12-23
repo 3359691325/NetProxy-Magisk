@@ -15,26 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AltRoute
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Http
-import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.Input
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.MiscellaneousServices
-import androidx.compose.material.icons.rounded.Output
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.Visibility
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.Processor
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Router
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -265,7 +262,7 @@ private fun KernelQuickActionsCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             KernelActionTile(
-                icon = Icons.Rounded.Verified,
+                icon = MiuixIcons.Symbol.Ok.toImageVector(),
                 label = stringResource(Res.string.singbox_action_check),
                 accent = TelegramBadgeColors.Green,
                 enabled = true,
@@ -273,7 +270,7 @@ private fun KernelQuickActionsCard(
                 modifier = Modifier.weight(1f),
             )
             KernelActionTile(
-                icon = Icons.Rounded.CloudDownload,
+                icon = MiuixIcons.Symbol.CloudFill.toImageVector(),
                 label = stringResource(
                     if (isUpdatingRemoteRules) Res.string.singbox_action_updating
                     else Res.string.singbox_action_update_rules,
@@ -284,7 +281,7 @@ private fun KernelQuickActionsCard(
                 modifier = Modifier.weight(1f),
             )
             KernelActionTile(
-                icon = Icons.Rounded.RestartAlt,
+                icon = MiuixIcons.Symbol.Refresh.toImageVector(),
                 label = stringResource(Res.string.singbox_action_restart),
                 accent = TelegramBadgeColors.Orange,
                 enabled = true,
@@ -345,24 +342,24 @@ private fun KernelActionTile(
 private fun documentBadge(document: SingBoxDocument): Pair<ImageVector, Color> = when (
     document.section.ifEmpty { document.id }
 ) {
-    "log" -> Icons.Rounded.Description to TelegramBadgeColors.Teal
-    "dns" -> Icons.Rounded.Dns to TelegramBadgeColors.Blue
-    "route" -> Icons.AutoMirrored.Rounded.AltRoute to TelegramBadgeColors.Green
-    "inbounds" -> Icons.Rounded.Input to TelegramBadgeColors.Cyan
-    "outbounds" -> Icons.Rounded.Output to TelegramBadgeColors.Indigo
-    "experimental" -> Icons.Rounded.Science to TelegramBadgeColors.Purple
-    "providers" -> Icons.Rounded.CloudQueue to TelegramBadgeColors.Blue
-    "endpoints" -> Icons.Rounded.Hub to TelegramBadgeColors.Orange
-    "ntp" -> Icons.Rounded.Schedule to TelegramBadgeColors.Teal
-    "certificate" -> Icons.Rounded.VerifiedUser to TelegramBadgeColors.Green
-    "certificate_providers" -> Icons.Rounded.Security to TelegramBadgeColors.Green
-    "network_namespaces" -> Icons.Rounded.Lan to TelegramBadgeColors.Purple
-    "http_clients" -> Icons.Rounded.Http to TelegramBadgeColors.Orange
-    "services" -> Icons.Rounded.MiscellaneousServices to TelegramBadgeColors.Pink
-    "singbox/config.json" -> Icons.Rounded.DataObject to TelegramBadgeColors.Indigo
+    "log" -> MiuixIcons.Symbol.Document.toImageVector() to TelegramBadgeColors.Teal
+    "dns" -> MiuixIcons.Symbol.GlobalVpn.toImageVector() to TelegramBadgeColors.Blue
+    "route" -> MiuixIcons.Symbol.MindMap.toImageVector() to TelegramBadgeColors.Green
+    "inbounds" -> MiuixIcons.Symbol.Router.toImageVector() to TelegramBadgeColors.Cyan
+    "outbounds" -> MiuixIcons.Symbol.Wlan.toImageVector() to TelegramBadgeColors.Indigo
+    "experimental" -> MiuixIcons.Symbol.Processor.toImageVector() to TelegramBadgeColors.Purple
+    "providers" -> MiuixIcons.Symbol.CloudFill.toImageVector() to TelegramBadgeColors.Blue
+    "endpoints" -> MiuixIcons.Symbol.Link.toImageVector() to TelegramBadgeColors.Orange
+    "ntp" -> MiuixIcons.Symbol.Info.toImageVector() to TelegramBadgeColors.Teal
+    "certificate" -> MiuixIcons.Symbol.Ok.toImageVector() to TelegramBadgeColors.Green
+    "certificate_providers" -> MiuixIcons.Symbol.AppSettings.toImageVector() to TelegramBadgeColors.Green
+    "network_namespaces" -> MiuixIcons.Symbol.GridView.toImageVector() to TelegramBadgeColors.Purple
+    "http_clients" -> MiuixIcons.Symbol.Link.toImageVector() to TelegramBadgeColors.Orange
+    "services" -> MiuixIcons.Symbol.Settings.toImageVector() to TelegramBadgeColors.Pink
+    "singbox/config.json" -> MiuixIcons.Symbol.Document.toImageVector() to TelegramBadgeColors.Indigo
     else -> when (document.category) {
-        SingBoxDocumentCategory.Runtime -> Icons.Rounded.Visibility to TelegramBadgeColors.Teal
-        else -> Icons.Rounded.DataObject to TelegramBadgeColors.Blue
+        SingBoxDocumentCategory.Runtime -> MiuixIcons.Symbol.Power.toImageVector() to TelegramBadgeColors.Teal
+        else -> MiuixIcons.Symbol.Document.toImageVector() to TelegramBadgeColors.Blue
     }
 }
 

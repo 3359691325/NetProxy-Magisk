@@ -8,11 +8,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
@@ -99,6 +94,10 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Router
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
@@ -467,9 +466,9 @@ private fun NodePolicyGroupPicker(groups: List<String>, dismiss: () -> Unit, sav
 
 @Composable
 private fun policyGroupVisual(type: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (type.lowercase()) {
-    "urltest" -> Icons.Rounded.AutoMode to TelegramBadgeColors.Green
-    "selector" -> Icons.Rounded.Tune to TelegramBadgeColors.Blue
-    else -> Icons.Rounded.Hub to TelegramBadgeColors.Purple
+    "urltest" -> MiuixIcons.Symbol.MindMap.toImageVector() to TelegramBadgeColors.Green
+    "selector" -> MiuixIcons.Symbol.Settings.toImageVector() to TelegramBadgeColors.Blue
+    else -> MiuixIcons.Symbol.Router.toImageVector() to TelegramBadgeColors.Purple
 }
 
 @Composable
@@ -567,7 +566,7 @@ private fun PolicyGroupSummaryBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Speed,
+                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                     contentDescription = stringResource(Res.string.node_test_current_group),
                     tint = if (canTest) colorScheme.primary else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
                     modifier = Modifier.size(15.dp),
@@ -645,7 +644,7 @@ private fun PolicyGroupHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Speed,
+                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                         contentDescription = stringResource(Res.string.node_test_current_group),
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.primary,
