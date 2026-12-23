@@ -290,20 +290,40 @@ fun PolicyScreen(
                             moreButton()
                         },
                         bottomContent = {
-                            if (tabbed && groups.isNotEmpty()) {
-                                PolicyGroupTabs(
-                                    labels = groups.map { it.tag },
-                                    selectedIndex = selectedIndex,
-                                    onSelect = { index ->
-                                        groups.getOrNull(index)?.let { selectedTag = it.tag }
-                                        coroutineScope.launch {
-                                            if (index in groups.indices) pagerState.animateScrollToPage(index)
-                                        }
-                                    },
-                                    backdrop = backdrop,
-                                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)
+                            val hasTabs = tabbed && groups.isNotEmpty()
+                            if (hasTabs || showSearch) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp)
+                                        .padding(bottom = 6.dp)
                                         .deferredTopPadding { 12.dp * (1f - scroll.state.collapsedFraction) },
-                                )
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (hasTabs) {
+                                        PolicyGroupTabs(
+                                            labels = groups.map { it.tag },
+                                            selectedIndex = selectedIndex,
+                                            onSelect = { index ->
+                                                groups.getOrNull(index)?.let { selectedTag = it.tag }
+                                                coroutineScope.launch {
+                                                    if (index in groups.indices) pagerState.animateScrollToPage(index)
+                                                }
+                                            },
+                                            backdrop = backdrop,
+                                        )
+                                    }
+                                    if (showSearch) {
+                                        PolicySearchBar(
+                                            query = searchQuery,
+                                            onQueryChange = { searchQuery = it },
+                                            onClose = {
+                                                searchQuery = ""
+                                                showSearch = false
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         },
                     )
@@ -358,7 +378,7 @@ fun PolicyScreen(
                             val groupCanTest = canTest && group.items.any { it.runtimeAvailable }
                             val groupCanEdit = !state.stale && !state.operating && group.type in policyGroupTypes
                             val headerOffset = (if (state.stale || state.data.runtimeUnavailable) 1 else 0) +
-                                (if (showSearch) 1 else 0) + 2 +
+                                2 +
                                 (if (group.unavailableProviders.isNotEmpty()) 1 else 0)
 
                             LazyVerticalGrid(
@@ -381,18 +401,6 @@ fun PolicyScreen(
                                         SmallTitle(stringResource(
                                             if (state.stale) Res.string.nodes_read_failed else Res.string.policy_runtime_unavailable
                                         ))
-                                    }
-                                }
-                                if (showSearch) {
-                                    item(key = "search_bar", span = { GridItemSpan(maxLineSpan) }) {
-                                        PolicySearchBar(
-                                            query = searchQuery,
-                                            onQueryChange = { searchQuery = it },
-                                            onClose = {
-                                                searchQuery = ""
-                                                showSearch = false
-                                            },
-                                        )
                                     }
                                 }
                                 item(key = "quick_chips", span = { GridItemSpan(maxLineSpan) }) {
@@ -501,18 +509,6 @@ fun PolicyScreen(
                                     SmallTitle(stringResource(
                                         if (state.stale) Res.string.nodes_read_failed else Res.string.policy_runtime_unavailable
                                     ))
-                                }
-                            }
-                            if (showSearch) {
-                                item(key = "search_bar", span = { GridItemSpan(maxLineSpan) }) {
-                                    PolicySearchBar(
-                                        query = searchQuery,
-                                        onQueryChange = { searchQuery = it },
-                                        onClose = {
-                                            searchQuery = ""
-                                            showSearch = false
-                                        },
-                                    )
                                 }
                             }
                             item(key = "quick_chips", span = { GridItemSpan(maxLineSpan) }) {
