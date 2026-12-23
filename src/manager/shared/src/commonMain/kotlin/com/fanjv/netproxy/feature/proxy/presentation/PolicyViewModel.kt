@@ -35,7 +35,9 @@ data class PolicyData(
 ) {
     val snapshot: PolicySnapshot? by lazy {
         configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
-            delays.groups[tag]?.get(member.tag) ?: 0
+            if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
+                delays.groups[tag]?.get(member.tag) ?: 0
+            } else 0
         }
     }
 }
@@ -181,9 +183,7 @@ class PolicyViewModel(
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
         if (snapshot.live && snapshot.coreIdentity > 0) {
-            if (delays.coreIdentity != snapshot.coreIdentity) {
-                delays = delays.copy(coreIdentity = snapshot.coreIdentity)
-            }
+            if (delays.coreIdentity != snapshot.coreIdentity) delays = PolicyDelays(snapshot.coreIdentity)
             if (newTest != null) {
                 tests[newTest.first] = newTest.second
                 delays = delays.copy(groups = delays.groups - newTest.first)

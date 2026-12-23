@@ -7,6 +7,7 @@ import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
 import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.core.config.text
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.map
@@ -106,10 +107,13 @@ class PolicyRepository(
         val catalogList = catalog.await()
         val nativeProviderList = nativeProviders.await()
         val endpointItems = endpoints.await()
-        val providerNodes = if (loadNodes && catalogList.any { it.nodeCount > 0 }) client.read<List<CatalogNodeGroup>>("/nodes")
-            .filterNot { it.group.runtimeTag in nativeProviderList }
-            .associate { item -> item.group.runtimeTag to item.nodes.map { item.group.runtimeTag + "/" + it.tag } }
-        else emptyMap()
+        val providerNodes = if (loadNodes && catalogList.any { it.nodeCount > 0 }) {
+            runCatching {
+                client.read<List<CatalogNodeGroup>>("/nodes")
+                    .filterNot { it.group.runtimeTag in nativeProviderList }
+                    .associate { item -> item.group.runtimeTag to item.nodes.map { item.group.runtimeTag + "/" + it.tag } }
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
+        } else emptyMap()
         PolicyGroupDocument(
             outbounds, snapshot.revision, tag,
             (outbounds + endpointItems).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
