@@ -29,7 +29,9 @@ type EditOptions struct {
 	CustomHeaders  *map[string]string
 	AutoUpdate     *bool
 	UpdateInterval *int64
-	UpdateViaProxy *string
+	UpdateViaProxy          *string
+	UpdateProxyNode         *string
+	UpdateProxyFallbackNode *string
 	Include        *string
 	Exclude        *string
 	AllowInsecure  *bool
@@ -179,6 +181,26 @@ func Edit(ctx context.Context, options EditOptions) (EditResult, error) {
 	if options.UpdateViaProxy != nil {
 		if metadata.UpdateViaProxy != *options.UpdateViaProxy {
 			metadata.UpdateViaProxy = *options.UpdateViaProxy
+			requiresUpdate = true
+		}
+	}
+	if options.UpdateProxyNode != nil {
+		if err := validateEditText(*options.UpdateProxyNode); err != nil {
+			return EditResult{}, err
+		}
+		trimmed := strings.TrimSpace(*options.UpdateProxyNode)
+		if metadata.UpdateProxyNode != trimmed {
+			metadata.UpdateProxyNode = trimmed
+			requiresUpdate = true
+		}
+	}
+	if options.UpdateProxyFallbackNode != nil {
+		if err := validateEditText(*options.UpdateProxyFallbackNode); err != nil {
+			return EditResult{}, err
+		}
+		trimmed := strings.TrimSpace(*options.UpdateProxyFallbackNode)
+		if metadata.UpdateProxyFallbackNode != trimmed {
+			metadata.UpdateProxyFallbackNode = trimmed
 			requiresUpdate = true
 		}
 	}

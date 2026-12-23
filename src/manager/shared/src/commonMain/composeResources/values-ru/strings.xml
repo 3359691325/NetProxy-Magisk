@@ -882,4 +882,19 @@
     <string name="visual_rule_ip_cidr">IP / CIDR</string>
     <string name="visual_rule_package_name">Package Names</string>
     <string name="visual_rule_process_name">Process Names</string>
+    <string name="subscription_editor_proxy_node">Основной узел обновления</string>
+    <string name="subscription_editor_proxy_fallback_node">Резервный узел</string>
+    <string name="subscription_editor_proxy_node_default">Текущий прокси</string>
+    <string name="subscription_editor_proxy_fallback_none">Без резервного узла</string>
+    <string name="subscription_editor_proxy_fallback_hint">При сбое основного узла автоматически используется резервный, затем текущий прокси</string>
+    <string name="subscription_proxy_node_badge">Узел: %1$s</string>
+    <string name="policy_search_hint">Поиск по имени или протоколу</string>
+    <string name="policy_sort_latency">Задержка</string>
+    <string name="policy_sort_default">По умолчанию</string>
+    <string name="policy_sort_name">Имя</string>
+    <string name="policy_filter_available">Только доступные</string>
+    <string name="policy_locate_selected">К активному</string>
+    <string name="policy_edit_group_action">Изменить группу</string>
+    <string name="policy_no_search_results">Подходящих узлов нет</string>
+    <string name="resource_usage_percent">Использовано %1$d%%</string>
 </resources>

@@ -421,7 +421,7 @@ func UpdateGroup(ctx context.Context, options Options, groupID string, now time.
 	result, err := subscription.Update(ctx, subscription.UpdateOptions{
 		Root: options.Root, GroupID: groupID, ProgressDir: options.ProgressDir,
 		TransferContext: options.TransferContext,
-		ProxyURL:        options.ProxyURL, FallbackDirect: options.FallbackDirect,
+		ProxyURL:        options.ProxyURL, SingBoxPath: options.SingBoxPath, FallbackDirect: options.FallbackDirect,
 		UseConfiguredProxy: true, RuntimeSyncPending: runtimeRunning,
 		GuardProviderCommit:   options.GuardProviderCommit,
 		PersistedBeforeUpdate: options.PersistedBeforeUpdate, Now: now,

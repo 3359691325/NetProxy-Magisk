@@ -42,7 +42,9 @@ type resourceSubscriptionEdit struct {
 	CustomHeaders  *map[string]string `json:"custom_headers"`
 	AutoUpdate     *bool              `json:"auto_update"`
 	UpdateInterval *int64             `json:"update_interval_seconds"`
-	UpdateViaProxy *string            `json:"update_via_proxy"`
+	UpdateViaProxy          *string            `json:"update_via_proxy"`
+	UpdateProxyNode         *string            `json:"update_proxy_node"`
+	UpdateProxyFallbackNode *string            `json:"update_proxy_fallback_node"`
 	Include        *string            `json:"include"`
 	Exclude        *string            `json:"exclude"`
 	AllowInsecure  *bool              `json:"allow_insecure"`
@@ -96,6 +98,12 @@ func (s *Server) addSubscription(ctx context.Context, r *http.Request) (contract
 	if input.UpdateViaProxy != nil {
 		options.UpdateViaProxy = *input.UpdateViaProxy
 	}
+	if input.UpdateProxyNode != nil {
+		options.UpdateProxyNode = *input.UpdateProxyNode
+	}
+	if input.UpdateProxyFallbackNode != nil {
+		options.UpdateProxyFallbackNode = *input.UpdateProxyFallbackNode
+	}
 	if input.Include != nil {
 		options.Include = *input.Include
 	}
@@ -143,7 +151,9 @@ type groupSettings struct {
 	AutoUpdate     bool              `json:"auto_update"`
 	UpdateInterval int64             `json:"update_interval_seconds"`
 	IntervalSource string            `json:"interval_source"`
-	UpdateViaProxy string            `json:"update_via_proxy"`
+	UpdateViaProxy          string            `json:"update_via_proxy"`
+	UpdateProxyNode         string            `json:"update_proxy_node,omitempty"`
+	UpdateProxyFallbackNode string            `json:"update_proxy_fallback_node,omitempty"`
 	Include        string            `json:"include"`
 	Exclude        string            `json:"exclude"`
 	AllowInsecure  bool              `json:"allow_insecure"`
@@ -158,6 +168,7 @@ func (s *Server) groupSettings(ctx context.Context, r *http.Request) (contract.R
 	return contract.Success("catalog.settings", "订阅设置", groupSettings{
 		ID: m.ID, Name: m.Name, URL: m.URL, UserAgent: m.UserAgent, HWID: m.HWID, CustomHeaders: m.CustomHeaders,
 		AutoUpdate: m.AutoUpdate, UpdateInterval: m.UpdateInterval, IntervalSource: m.IntervalSource, UpdateViaProxy: m.UpdateViaProxy,
+		UpdateProxyNode: m.UpdateProxyNode, UpdateProxyFallbackNode: m.UpdateProxyFallbackNode,
 		Include: m.Include, Exclude: m.Exclude, AllowInsecure: m.AllowInsecure, Timeout: m.Timeout,
 	}), err
 }
@@ -198,6 +209,7 @@ func (s *Server) editSubscription(ctx context.Context, r *http.Request) (contrac
 	data, err := host.EditSubscription(ctx, s.options, metadata.ID, subscription.EditOptions{
 		Name: input.Name, URL: input.URL, UserAgent: input.UserAgent, HWID: input.HWID, CustomHeaders: input.CustomHeaders,
 		AutoUpdate: input.AutoUpdate, UpdateInterval: input.UpdateInterval, UpdateViaProxy: input.UpdateViaProxy,
+		UpdateProxyNode: input.UpdateProxyNode, UpdateProxyFallbackNode: input.UpdateProxyFallbackNode,
 		Include: input.Include, Exclude: input.Exclude, AllowInsecure: input.AllowInsecure, Timeout: input.Timeout,
 	})
 	return contract.Success("subscription.edited", "订阅设置已更新", data), err

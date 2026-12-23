@@ -51,7 +51,9 @@ type GroupOptions struct {
 	AutoUpdate     bool
 	UpdateInterval int64
 	IntervalSource string
-	UpdateViaProxy string
+	UpdateViaProxy          string
+	UpdateProxyNode         string
+	UpdateProxyFallbackNode string
 	Include        string
 	Exclude        string
 	AllowInsecure  bool
@@ -174,6 +176,8 @@ func buildGroupMetadata(options GroupOptions) (Metadata, error) {
 		metadata.IntervalSource = options.IntervalSource
 	}
 	metadata.UpdateViaProxy = options.UpdateViaProxy
+	metadata.UpdateProxyNode = strings.TrimSpace(options.UpdateProxyNode)
+	metadata.UpdateProxyFallbackNode = strings.TrimSpace(options.UpdateProxyFallbackNode)
 	metadata.Include = options.Include
 	metadata.Exclude = options.Exclude
 	metadata.AllowInsecure = options.AllowInsecure

@@ -16,6 +16,7 @@ data class SubscriptionEditorUiState(
     val original: SubscriptionEditorState? = null,
     val draft: SubscriptionDraft = SubscriptionDraft(name = "", url = ""),
     val headersText: String = "",
+    val availableProxyNodes: List<String> = emptyList(),
     val loading: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
@@ -31,7 +32,10 @@ internal fun SubscriptionEditorState.toDraft() = SubscriptionDraft(
     name = name, url = url, userAgent = userAgent, hwid = hwid,
     customHeaders = customHeaders.mapValues { it.value.jsonPrimitive.content },
     autoUpdate = autoUpdate, updateIntervalSeconds = updateInterval,
-    updateViaProxy = updateViaProxy, include = include, exclude = exclude,
+    updateViaProxy = updateViaProxy,
+    updateProxyNode = updateProxyNode,
+    updateProxyFallbackNode = updateProxyFallbackNode,
+    include = include, exclude = exclude,
     allowInsecure = allowInsecure, timeoutSeconds = timeout
 )
 
@@ -70,6 +74,8 @@ internal fun SubscriptionEditorUiState.rebase(
             autoUpdate = keep(draft.autoUpdate, before.autoUpdate, disk.autoUpdate),
             updateIntervalSeconds = keep(draft.updateIntervalSeconds, before.updateIntervalSeconds, disk.updateIntervalSeconds),
             updateViaProxy = keep(draft.updateViaProxy, before.updateViaProxy, disk.updateViaProxy),
+            updateProxyNode = keep(draft.updateProxyNode, before.updateProxyNode, disk.updateProxyNode),
+            updateProxyFallbackNode = keep(draft.updateProxyFallbackNode, before.updateProxyFallbackNode, disk.updateProxyFallbackNode),
             include = keep(draft.include, before.include, disk.include),
             exclude = keep(draft.exclude, before.exclude, disk.exclude),
             allowInsecure = keep(draft.allowInsecure, before.allowInsecure, disk.allowInsecure),

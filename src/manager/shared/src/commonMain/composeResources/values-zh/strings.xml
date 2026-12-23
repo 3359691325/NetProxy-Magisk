@@ -912,4 +912,19 @@
     <string name="visual_rule_ip_cidr">IP / CIDR 网段</string>
     <string name="visual_rule_package_name">应用包名</string>
     <string name="visual_rule_process_name">进程名称</string>
+    <string name="subscription_editor_proxy_node">主更新节点</string>
+    <string name="subscription_editor_proxy_fallback_node">备用容错节点</string>
+    <string name="subscription_editor_proxy_node_default">跟随当前代理</string>
+    <string name="subscription_editor_proxy_fallback_none">不设置备用节点</string>
+    <string name="subscription_editor_proxy_fallback_hint">主节点不可用时自动切换至备用节点，均失败则回退默认代理</string>
+    <string name="subscription_proxy_node_badge">更新节点：%1$s</string>
+    <string name="policy_search_hint">搜索节点名称或协议</string>
+    <string name="policy_sort_latency">按延迟</string>
+    <string name="policy_sort_default">默认</string>
+    <string name="policy_sort_name">按名称</string>
+    <string name="policy_filter_available">仅看可用</string>
+    <string name="policy_locate_selected">定位当前</string>
+    <string name="policy_edit_group_action">编辑策略组</string>
+    <string name="policy_no_search_results">没有匹配的节点</string>
+    <string name="resource_usage_percent">已用 %1$d%%</string>
 </resources>

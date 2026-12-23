@@ -27,7 +27,9 @@ type SubscriptionOptions struct {
 	AutoUpdate     bool
 	UpdateInterval int64
 	IntervalSource string
-	UpdateViaProxy string
+	UpdateViaProxy          string
+	UpdateProxyNode         string
+	UpdateProxyFallbackNode string
 	Include        string
 	Exclude        string
 	AllowInsecure  bool
@@ -63,7 +65,7 @@ func initializeSubscription(ctx context.Context, options SubscriptionOptions) (s
 	if name == "" {
 		name = hostName(options.URL)
 	}
-	return initializeGroup(ctx, options.Options, catalog.GroupOptions{Name: name, Type: "subscription", URL: options.URL, UserAgent: options.UserAgent, HWID: options.HWID, CustomHeaders: options.Headers, AutoUpdate: options.AutoUpdate, UpdateInterval: options.UpdateInterval, IntervalSource: options.IntervalSource, UpdateViaProxy: options.UpdateViaProxy, Include: options.Include, Exclude: options.Exclude, AllowInsecure: options.AllowInsecure, Timeout: options.Timeout})
+	return initializeGroup(ctx, options.Options, catalog.GroupOptions{Name: name, Type: "subscription", URL: options.URL, UserAgent: options.UserAgent, HWID: options.HWID, CustomHeaders: options.Headers, AutoUpdate: options.AutoUpdate, UpdateInterval: options.UpdateInterval, IntervalSource: options.IntervalSource, UpdateViaProxy: options.UpdateViaProxy, UpdateProxyNode: options.UpdateProxyNode, UpdateProxyFallbackNode: options.UpdateProxyFallbackNode, Include: options.Include, Exclude: options.Exclude, AllowInsecure: options.AllowInsecure, Timeout: options.Timeout})
 }
 
 func CreateLocalGroup(ctx context.Context, options Options, name string) (string, error) {

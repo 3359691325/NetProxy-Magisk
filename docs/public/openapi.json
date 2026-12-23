@@ -4402,6 +4402,14 @@
                 "type": "null"
               }
             ]
+          },
+          "update_proxy_node": {
+            "type": "string",
+            "description": "指定用于下载该订阅的主代理节点（格式：分组运行标签/节点标签），留空表示跟随当前代理。"
+          },
+          "update_proxy_fallback_node": {
+            "type": "string",
+            "description": "主指定节点不可用时自动切换的备用代理节点（格式：分组运行标签/节点标签）。"
           }
         },
         "required": [
@@ -5314,6 +5322,14 @@
           "download_timeout_seconds": {
             "type": "integer",
             "description": "下载超时（秒）"
+          },
+          "update_proxy_node": {
+            "type": "string",
+            "description": "指定用于下载该订阅的主代理节点（格式：分组运行标签/节点标签），留空表示跟随当前代理。"
+          },
+          "update_proxy_fallback_node": {
+            "type": "string",
+            "description": "主指定节点不可用时自动切换的备用代理节点（格式：分组运行标签/节点标签）。"
           }
         },
         "required": [
@@ -5385,6 +5401,14 @@
             "type": "integer",
             "description": "下载超时（秒）",
             "minimum": 1
+          },
+          "update_proxy_node": {
+            "type": "string",
+            "description": "指定用于下载该订阅的主代理节点（格式：分组运行标签/节点标签），留空表示跟随当前代理。"
+          },
+          "update_proxy_fallback_node": {
+            "type": "string",
+            "description": "主指定节点不可用时自动切换的备用代理节点（格式：分组运行标签/节点标签）。"
           }
         },
         "required": [],
@@ -5442,6 +5466,14 @@
             "type": "integer",
             "description": "下载超时（秒）",
             "minimum": 1
+          },
+          "update_proxy_node": {
+            "type": "string",
+            "description": "指定用于下载该订阅的主代理节点（格式：分组运行标签/节点标签），留空表示跟随当前代理。"
+          },
+          "update_proxy_fallback_node": {
+            "type": "string",
+            "description": "主指定节点不可用时自动切换的备用代理节点（格式：分组运行标签/节点标签）。"
           }
         },
         "required": [

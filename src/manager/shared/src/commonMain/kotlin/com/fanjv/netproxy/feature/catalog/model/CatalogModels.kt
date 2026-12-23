@@ -13,6 +13,8 @@ data class CatalogGroupSummary(
     @SerialName("auto_update") val autoUpdate: Boolean = false,
     @SerialName("update_interval_seconds") val updateInterval: Long = 86400,
     @SerialName("update_via_proxy") val updateViaProxy: String = "auto",
+    @SerialName("update_proxy_node") val updateProxyNode: String = "",
+    @SerialName("update_proxy_fallback_node") val updateProxyFallbackNode: String = "",
     val usage: SubscriptionUsage? = null,
     @SerialName("profile_title") val profileTitle: String = "",
     @SerialName("profile_web_page_url") val profileWebPageUrl: String = "",

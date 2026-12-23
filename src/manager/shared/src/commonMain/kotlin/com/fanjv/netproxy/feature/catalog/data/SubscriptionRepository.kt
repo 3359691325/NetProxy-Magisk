@@ -3,6 +3,7 @@ package com.fanjv.netproxy.feature.catalog.data
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.feature.catalog.model.*
 import kotlinx.serialization.json.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
 
 class SubscriptionRepository(private val client: NetProxyApiClient) {
@@ -12,6 +13,15 @@ class SubscriptionRepository(private val client: NetProxyApiClient) {
     } }
     suspend fun details(id: String): CatalogNodeGroup = client.read("/catalog/groups/$id")
     suspend fun readEditor(id: String): SubscriptionEditorState = client.read("/catalog/groups/$id/settings")
+    suspend fun proxyNodeChoices(): List<String> = runCatching {
+        client.read<List<CatalogNodeGroup>>("/nodes").flatMap { item ->
+            val prefix = item.group.runtimeTag.ifBlank { item.group.name }
+            item.nodes.mapNotNull { node ->
+                val tag = node.tag.trim()
+                if (tag.isEmpty()) null else if (prefix.isNotEmpty()) "$prefix/$tag" else tag
+            }
+        }.distinct()
+    }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
 
     suspend fun add(draft: SubscriptionDraft): JsonElement = client.post("/catalog/groups", draft.document()
         .let { if (draft.name.isBlank()) JsonObject(it - "name") else it }).data
@@ -45,6 +55,9 @@ private fun SubscriptionDraft.document(): JsonObject = buildJsonObject {
     put("name", name); put("url", url); put("user_agent", userAgent); put("hwid", hwid)
     put("custom_headers", JsonObject(customHeaders.mapValues { JsonPrimitive(it.value) }))
     put("auto_update", autoUpdate); put("update_interval_seconds", updateIntervalSeconds)
-    put("update_via_proxy", updateViaProxy); put("include", include); put("exclude", exclude)
+    put("update_via_proxy", updateViaProxy)
+    put("update_proxy_node", updateProxyNode.trim())
+    put("update_proxy_fallback_node", updateProxyFallbackNode.trim())
+    put("include", include); put("exclude", exclude)
     put("allow_insecure", allowInsecure); put("download_timeout_seconds", timeoutSeconds)
 }

@@ -886,4 +886,19 @@
     <string name="visual_rule_ip_cidr">IP / CIDR</string>
     <string name="visual_rule_package_name">Package Names</string>
     <string name="visual_rule_process_name">Process Names</string>
+    <string name="subscription_editor_proxy_node">Nó principal de atualização</string>
+    <string name="subscription_editor_proxy_fallback_node">Nó de contingência</string>
+    <string name="subscription_editor_proxy_node_default">Seguir proxy ativo</string>
+    <string name="subscription_editor_proxy_fallback_none">Sem nó de contingência</string>
+    <string name="subscription_editor_proxy_fallback_hint">Alterna automaticamente para o nó de contingência se o principal falhar e depois para o proxy ativo</string>
+    <string name="subscription_proxy_node_badge">Via: %1$s</string>
+    <string name="policy_search_hint">Buscar nome ou protocolo do nó</string>
+    <string name="policy_sort_latency">Latência</string>
+    <string name="policy_sort_default">Padrão</string>
+    <string name="policy_sort_name">Nome</string>
+    <string name="policy_filter_available">Apenas disponíveis</string>
+    <string name="policy_locate_selected">Localizar ativo</string>
+    <string name="policy_edit_group_action">Editar grupo</string>
+    <string name="policy_no_search_results">Nenhum nó encontrado</string>
+    <string name="resource_usage_percent">%1$d%% usado</string>
 </resources>

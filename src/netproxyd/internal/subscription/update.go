@@ -41,8 +41,10 @@ type UpdateOptions struct {
 	GroupID             string
 	ProgressDir         string
 	ProxyURL            string
+	SingBoxPath         string
 	UseConfiguredProxy  bool
 	FallbackDirect      bool
+	NodeProxyRunner     func(ctx context.Context, nodeRef string, fn func(proxyURL string) (fetch.Response, error)) (fetch.Response, error)
 	RuntimeSyncPending  bool
 	GuardProviderCommit func(string, provider.Document, *catalog.Metadata) (func(), error)
 	// TransferContext 仅取消网络下载；转换、提交和持久化收尾仍使用调用方上下文。
@@ -551,14 +553,63 @@ func fetchSubscription(ctx context.Context, metadata catalog.Metadata, options U
 		}
 		ctx = downloadContext
 	}
-	request := fetch.Request{
+	baseRequest := fetch.Request{
 		URL: metadata.URL, UserAgent: metadata.UserAgent, HWID: metadata.HWID,
 		Headers: metadata.CustomHeaders, ETag: metadata.ETag, LastModified: metadata.LastModified,
 		ProxyURL: options.ProxyURL, AllowInsecure: metadata.AllowInsecure,
 		Timeout: time.Duration(metadata.Timeout) * time.Second,
 	}
-	response, err := fetch.Subscription(ctx, request)
-	if err == nil || !options.FallbackDirect || options.ProxyURL == "" || cancelled(ctx, options.ProgressDir, options.GroupID) {
+	var lastResponse fetch.Response
+	var lastErr error
+	candidates := []string(nil)
+	if options.UseConfiguredProxy && metadata.UpdateViaProxy != "never" {
+		candidates = subscriptionProxyCandidates(metadata)
+	}
+	runner := options.NodeProxyRunner
+	if runner == nil && len(candidates) > 0 && strings.TrimSpace(options.SingBoxPath) != "" {
+		runner = func(runCtx context.Context, nodeRef string, fn func(proxyURL string) (fetch.Response, error)) (fetch.Response, error) {
+			return runWithCatalogNodeProxy(runCtx, options.Root, options.SingBoxPath, nodeRef, fn)
+		}
+	}
+	if runner != nil && len(candidates) > 0 {
+		for idx, nodeRef := range candidates {
+			if cancelled(ctx, options.ProgressDir, options.GroupID) {
+				return lastResponse, true, context.Canceled
+			}
+			msg := "正在通过指定节点下载订阅: " + nodeRef
+			if idx > 0 {
+				msg = "主节点下载失败，正在切换备用节点: " + nodeRef
+			}
+			if progressErr := writeProgress(options.ProgressDir, options.GroupID, "download", msg); progressErr != nil {
+				return fetch.Response{}, false, &progressWriteError{cause: progressErr}
+			}
+			resp, nodeErr := runner(ctx, nodeRef, func(proxyURL string) (fetch.Response, error) {
+				req := baseRequest
+				req.ProxyURL = proxyURL
+				return fetch.Subscription(ctx, req)
+			})
+			if nodeErr == nil {
+				return resp, true, nil
+			}
+			lastResponse, lastErr = resp, nodeErr
+			if _, ok := errors.AsType[*fetch.RedirectError](nodeErr); ok {
+				return resp, true, nodeErr
+			}
+		}
+		if options.ProxyURL != "" && !cancelled(ctx, options.ProgressDir, options.GroupID) {
+			if progressErr := writeProgress(options.ProgressDir, options.GroupID, "download", "指定节点不可用，正在尝试默认代理"); progressErr != nil {
+				return fetch.Response{}, false, &progressWriteError{cause: progressErr}
+			}
+		}
+	}
+	response, err := fetch.Subscription(ctx, baseRequest)
+	if err == nil {
+		return response, options.ProxyURL != "", nil
+	}
+	if lastErr != nil && options.ProxyURL == "" {
+		response, err = lastResponse, lastErr
+	}
+	if !options.FallbackDirect || options.ProxyURL == "" || cancelled(ctx, options.ProgressDir, options.GroupID) {
 		return response, options.ProxyURL != "", err
 	}
 	if _, ok := errors.AsType[*fetch.RedirectError](err); ok {
@@ -567,8 +618,8 @@ func fetchSubscription(ctx context.Context, metadata catalog.Metadata, options U
 	if err := writeProgress(options.ProgressDir, options.GroupID, "download", "代理下载失败，正在尝试直连"); err != nil {
 		return response, false, &progressWriteError{cause: err}
 	}
-	request.ProxyURL = ""
-	response, err = fetch.Subscription(ctx, request)
+	baseRequest.ProxyURL = ""
+	response, err = fetch.Subscription(ctx, baseRequest)
 	return response, false, err
 }
 
@@ -651,6 +702,8 @@ func sameSubscriptionMetadata(left, right catalog.Metadata) bool {
 		left.UpdateInterval == right.UpdateInterval &&
 		left.IntervalSource == right.IntervalSource &&
 		left.UpdateViaProxy == right.UpdateViaProxy &&
+		left.UpdateProxyNode == right.UpdateProxyNode &&
+		left.UpdateProxyFallbackNode == right.UpdateProxyFallbackNode &&
 		left.Include == right.Include &&
 		left.Exclude == right.Exclude &&
 		left.AllowInsecure == right.AllowInsecure &&

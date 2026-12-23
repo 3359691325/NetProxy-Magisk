@@ -45,7 +45,9 @@ type GroupSummary struct {
 	Revision          int64          `json:"revision"`
 	AutoUpdate        bool           `json:"auto_update"`
 	UpdateInterval    int64          `json:"update_interval_seconds"`
-	UpdateViaProxy    string         `json:"update_via_proxy"`
+	UpdateViaProxy          string         `json:"update_via_proxy"`
+	UpdateProxyNode         string         `json:"update_proxy_node,omitempty"`
+	UpdateProxyFallbackNode string         `json:"update_proxy_fallback_node,omitempty"`
 	Usage             jsontext.Value `json:"usage"`
 	ProfileTitle      string         `json:"profile_title"`
 	ProfileWebPageURL string         `json:"profile_web_page_url"`

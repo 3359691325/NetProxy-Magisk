@@ -1,16 +1,15 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
-import com.fanjv.netproxy.core.ui.formatInterval
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,35 +19,48 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.AppContentCard
+import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
+import com.fanjv.netproxy.core.ui.component.AppDialogButton
 import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
-import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.formatInterval
 import com.fanjv.netproxy.core.ui.resolve
+import com.fanjv.netproxy.shared.resources.*
+import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -64,6 +76,8 @@ fun SubscriptionEditorScreen(
     val backdrop = rememberBlurBackdrop()
     val liquidBackdrop = rememberLiquidGlassBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
+    var proxyNodePickerTarget by remember { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(id) { viewModel.load(id) }
     LaunchedEffect(state.saved) {
         if (state.saved) onBack()
@@ -120,7 +134,7 @@ fun SubscriptionEditorScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .captureLiquidGlassBackdrop(liquidBackdrop)
-            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .scrollEndHaptic()
                     .overScrollVertical()
@@ -199,6 +213,24 @@ fun SubscriptionEditorScreen(
                                 }
                             }
                         )
+                        if (draft.updateViaProxy != "never") {
+                            ArrowPreference(
+                                title = stringResource(Res.string.subscription_editor_proxy_node),
+                                summary = draft.updateProxyNode.ifBlank {
+                                    stringResource(Res.string.subscription_editor_proxy_node_default)
+                                },
+                                onClick = { proxyNodePickerTarget = 0 }
+                            )
+                            ArrowPreference(
+                                title = stringResource(Res.string.subscription_editor_proxy_fallback_node),
+                                summary = if (draft.updateProxyFallbackNode.isNotBlank()) {
+                                    draft.updateProxyFallbackNode
+                                } else {
+                                    stringResource(Res.string.subscription_editor_proxy_fallback_hint)
+                                },
+                                onClick = { proxyNodePickerTarget = 1 }
+                            )
+                        }
                     }
                 }
                 item { SectionLabel(stringResource(Res.string.subscription_editor_filter_section)) }
@@ -280,6 +312,98 @@ fun SubscriptionEditorScreen(
                         label = stringResource(Res.string.subscription_editor_timeout),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
+                    )
+                }
+            }
+        }
+    }
+
+    proxyNodePickerTarget?.let { target ->
+        val isFallback = target == 1
+        val currentSelection = if (isFallback) draft.updateProxyFallbackNode else draft.updateProxyNode
+        var searchQuery by remember(target) { mutableStateOf("") }
+        val filteredNodes = remember(state.availableProxyNodes, searchQuery, isFallback, draft.updateProxyNode) {
+            val trimmed = searchQuery.trim()
+            state.availableProxyNodes.filter { tag ->
+                (!isFallback || tag != draft.updateProxyNode) &&
+                    (trimmed.isEmpty() || tag.contains(trimmed, ignoreCase = true))
+            }
+        }
+        OverlayDialog(
+            show = true,
+            title = stringResource(
+                if (isFallback) Res.string.subscription_editor_proxy_fallback_node
+                else Res.string.subscription_editor_proxy_node
+            ),
+            onDismissRequest = { proxyNodePickerTarget = null }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    colors = dialogTextFieldColors(),
+                    label = stringResource(Res.string.policy_search_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    item(key = "__default__") {
+                        BasicComponent(
+                            title = stringResource(
+                                if (isFallback) Res.string.subscription_editor_proxy_fallback_none
+                                else Res.string.subscription_editor_proxy_node_default
+                            ),
+                            endActions = {
+                                if (currentSelection.isBlank()) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
+                                        contentDescription = null,
+                                        tint = colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                viewModel.update {
+                                    if (isFallback) it.copy(updateProxyFallbackNode = "")
+                                    else it.copy(updateProxyNode = "")
+                                }
+                                proxyNodePickerTarget = null
+                            }
+                        )
+                    }
+                    items(filteredNodes, key = { it }) { tag ->
+                        BasicComponent(
+                            title = tag,
+                            endActions = {
+                                if (currentSelection == tag) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
+                                        contentDescription = null,
+                                        tint = colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                viewModel.update {
+                                    if (isFallback) {
+                                        it.copy(updateProxyFallbackNode = tag)
+                                    } else {
+                                        val nextFallback = if (it.updateProxyFallbackNode == tag) "" else it.updateProxyFallbackNode
+                                        it.copy(updateProxyNode = tag, updateProxyFallbackNode = nextFallback)
+                                    }
+                                }
+                                proxyNodePickerTarget = null
+                            }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppDialogButton(
+                        text = stringResource(Res.string.common_cancel),
+                        modifier = Modifier.weight(1f),
+                        onClick = { proxyNodePickerTarget = null }
                     )
                 }
             }
