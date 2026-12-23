@@ -97,8 +97,8 @@ internal actual fun PlatformLiquidGlassNavBar(
         val activeBackdrop = if (glassConfig.style == GlassBlurStyle.OFF) null else backdrop
         GlassNavigationBar(
             items = items.map { GlassNavigationItem(it.icon, it.label, it.label) },
-            selected = selected,
-            onClick = onSelect,
+            selectedIndex = selected,
+            onSelect = onSelect,
             backdrop = activeBackdrop,
             modifier = modifier,
         )
