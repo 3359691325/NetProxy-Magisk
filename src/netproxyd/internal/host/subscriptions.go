@@ -300,6 +300,9 @@ func WorkerOptions(options Options) worker.Options {
 			_, err := EvaluateNetwork(ctx, options, networkType, ssid)
 			return err
 		},
+		EBPFRecover: func(ctx context.Context, reason string) error {
+			return RecoverEBPFOnNetworkChange(ctx, options, reason)
+		},
 	}
 	if options.Telemetry != nil {
 		workerOptions.Telemetry = options.Telemetry

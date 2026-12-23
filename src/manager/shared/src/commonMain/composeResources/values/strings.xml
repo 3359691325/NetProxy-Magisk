@@ -738,4 +738,11 @@
     <string name="settings_module_unavailable">Module Unavailable</string>
     <string name="settings_logs_summary">Runtime logs, kernel logs and diagnostics</string>
     <string name="settings_about_summary">Project info, version and open-source licenses</string>
+    <string name="singbox_update_remote_rules">Update cloud rules</string>
+    <string name="singbox_update_remote_rules_summary">Download latest remote rule sets to rules/remote</string>
+    <string name="singbox_updating_remote_rules">Updating cloud rules...</string>
+    <string name="singbox_update_remote_rules_success">Cloud rules updated: %1$d/%2$d</string>
+    <string name="singbox_update_remote_rules_partial">Cloud rules partially updated: %1$d/%2$d, failed %3$d</string>
+    <string name="singbox_remote_rules_last_updated">Last updated: %1$s</string>
+    <string name="singbox_update_remote_rules_failed">Failed to update cloud rules: %1$s</string>
 </resources>

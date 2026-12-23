@@ -2,6 +2,7 @@ package com.fanjv.netproxy.feature.kernel.presentation
 
 
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,6 +38,8 @@ import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.navigation.LocalNavigator
+import com.fanjv.netproxy.core.ui.userMessage
+import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.formatDate
 import com.fanjv.netproxy.navigation.Route
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -71,9 +75,52 @@ fun SingBoxKernelSettingsScreen(
     }
     val checkSuccess = stringResource(Res.string.singbox_check_success)
     val checkFailed = stringResource(Res.string.singbox_check_failed)
+    val triggerRemoteRulesUpdate: () -> Unit = {
+        viewModel.updateRemoteRules { result ->
+            coroutineScope.launch {
+                val (message, isError) = result.fold(
+                    onSuccess = { summary ->
+                        if (summary.failed > 0) {
+                            getString(
+                                Res.string.singbox_update_remote_rules_partial,
+                                summary.updated,
+                                summary.total,
+                                summary.failed,
+                            ) to true
+                        } else {
+                            getString(
+                                Res.string.singbox_update_remote_rules_success,
+                                summary.updated,
+                                summary.total,
+                            ) to false
+                        }
+                    },
+                    onFailure = { error ->
+                        getString(
+                            Res.string.singbox_update_remote_rules_failed,
+                            error.userMessage(),
+                        ) to true
+                    },
+                )
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    withDismissAction = isError,
+                    duration = if (isError) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+            }
+        }
+    }
 
     TopBarMoreMenu(
         actions = listOf(
+                                TopBarMenuAction(
+                                    text = stringResource(
+                                        if (state.isUpdatingRemoteRules) Res.string.singbox_updating_remote_rules
+                                        else Res.string.singbox_update_remote_rules,
+                                    ),
+                                    enabled = state.documents.isNotEmpty() && !state.isUpdatingRemoteRules,
+                                    onClick = triggerRemoteRulesUpdate,
+                                ),
                                 TopBarMenuAction(
                                     text = stringResource(Res.string.restart_core),
                                     enabled = state.documents.isNotEmpty(),
@@ -134,12 +181,43 @@ fun SingBoxKernelSettingsScreen(
                     contentPadding = innerPadding,
                     overscrollEffect = null,
                 ) {
+                    groupedCardSection(
+                        keyPrefix = "singbox_remote_rules",
+                        title = { stringResource(Res.string.singbox_update_remote_rules) },
+                        titleTopPadding = firstSectionTitleTopPadding,
+                        items = listOf(
+                            CardItem("remote_rules_update") {
+                                val summaryText = when {
+                                    state.isUpdatingRemoteRules -> stringResource(Res.string.singbox_updating_remote_rules)
+                                    !state.remoteRulesLastUpdated.isNullOrBlank() -> stringResource(
+                                        Res.string.singbox_remote_rules_last_updated,
+                                        formatDate(state.remoteRulesLastUpdated!!),
+                                    )
+                                    else -> stringResource(Res.string.singbox_update_remote_rules_summary)
+                                }
+                                ArrowPreference(
+                                    title = stringResource(Res.string.singbox_update_remote_rules),
+                                    summary = summaryText,
+                                    enabled = !state.isUpdatingRemoteRules,
+                                    startAction = {
+                                        Icon(
+                                            imageVector = MiuixIcons.Symbol.CloudFill.toImageVector(),
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            tint = colorScheme.onBackground,
+                                        )
+                                    },
+                                    onClick = triggerRemoteRulesUpdate,
+                                )
+                            }
+                        ),
+                    )
                     if (configDocuments.isNotEmpty()) {
                         documentSection(
                             keyPrefix = "singbox_config",
                             title = { stringResource(Res.string.singbox_main_config) },
                             documents = configDocuments,
-                            first = true,
+                            first = false,
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }

@@ -738,4 +738,11 @@
     <string name="settings_module_unavailable">Módulo indisponível</string>
     <string name="settings_logs_summary">Logs de execução, núcleo e diagnósticos</string>
     <string name="settings_about_summary">Informações do projeto, versão e licenças</string>
+    <string name="singbox_update_remote_rules">Atualizar regras na nuvem</string>
+    <string name="singbox_update_remote_rules_summary">Baixar os conjuntos de regras mais recentes em rules/remote</string>
+    <string name="singbox_updating_remote_rules">Atualizando regras na nuvem...</string>
+    <string name="singbox_update_remote_rules_success">Regras na nuvem atualizadas: %1$d/%2$d</string>
+    <string name="singbox_update_remote_rules_partial">Regras na nuvem atualizadas parcialmente: %1$d/%2$d, falhas: %3$d</string>
+    <string name="singbox_remote_rules_last_updated">Última atualização: %1$s</string>
+    <string name="singbox_update_remote_rules_failed">Falha ao atualizar regras na nuvem: %1$s</string>
 </resources>

@@ -764,4 +764,11 @@
     <string name="settings_module_unavailable">模块未就绪</string>
     <string name="settings_logs_summary">运行日志、内核日志与诊断信息</string>
     <string name="settings_about_summary">项目信息、版本与开源许可</string>
+    <string name="singbox_update_remote_rules">更新云端规则</string>
+    <string name="singbox_update_remote_rules_summary">从云端拉取最新规则到 rules/remote</string>
+    <string name="singbox_updating_remote_rules">正在更新云端规则...</string>
+    <string name="singbox_update_remote_rules_success">云端规则更新完成：%1$d/%2$d</string>
+    <string name="singbox_update_remote_rules_partial">云端规则部分更新：成功 %1$d/%2$d，失败 %3$d</string>
+    <string name="singbox_remote_rules_last_updated">上次更新：%1$s</string>
+    <string name="singbox_update_remote_rules_failed">云端规则更新失败：%1$s</string>
 </resources>

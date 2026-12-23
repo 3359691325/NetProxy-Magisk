@@ -270,7 +270,7 @@ func unexpectedExit(state ServiceState, pid int) bool {
 }
 
 // StopService 终止 sing-box 并清理所有可重建运行时配置。
-func StopService(_ context.Context, options Options) error {
+func StopService(ctx context.Context, options Options) error {
 	if err := ensureLifecycleStateDir(options); err != nil {
 		return err
 	}
@@ -280,6 +280,9 @@ func StopService(_ context.Context, options Options) error {
 	}
 	pid := service.FindProcess(options.SingBoxPath, int(state.PID))
 	logService(options, "INFO", "service.stop", "started", "停止 sing-box 服务")
+	if pid > 0 && state.CoreStartedAtMillis > 0 {
+		snapshotTrafficBeforeStop(ctx, options, state.CoreStartedAtMillis)
+	}
 	stateWriteErr := writeServiceState(options.StateFile, "stopping", int64(pid), state.StartedAt, 0, "")
 	if pid > 0 {
 		if err := terminateService(options, pid); err != nil {
@@ -412,6 +415,7 @@ func reloadPreparedService(ctx context.Context, options Options, prepared Prepar
 	if pid <= 0 {
 		return errors.New("sing-box 未运行，无法重新加载")
 	}
+	snapshotTrafficBeforeStop(ctx, options, oldStartedAtMillis)
 	if options.Platform == platform.Windows {
 		if err := terminateService(options, pid); err != nil {
 			return err
@@ -782,6 +786,48 @@ func cleanupRuntimeFiles(options Options) error {
 
 func logService(options Options, level, event, result, format string, args ...any) {
 	logEvent(options, level, "service", event, result, format, args...)
+}
+
+// RecoverEBPFOnNetworkChange 在默认网卡中断恢复、切换或索引重建后，自动重启运行中的 eBPF sing-box 以恢复 cgroup 接管。
+func RecoverEBPFOnNetworkChange(ctx context.Context, options Options, reason string) error {
+	state, err := ReadServiceState(options.StateFile)
+	if err != nil || state.State != "ready" || state.ActiveBackend != "ebpf" || state.PID <= 0 {
+		return nil
+	}
+	if service.FindProcess(options.SingBoxPath, int(state.PID)) != int(state.PID) {
+		return nil
+	}
+	logService(options, "INFO", "ebpf.recover", "started", "检测到网络接口变化 (%s)，自动重启 sing-box 恢复 eBPF 接管", reason)
+	if _, err := ManageService(ctx, options, "restart"); err != nil {
+		logService(options, "ERROR", "ebpf.recover", "failed", "自动重启 sing-box 恢复 eBPF 接管失败 (%s): %v", reason, err)
+		return err
+	}
+	logService(options, "INFO", "ebpf.recover", "success", "eBPF 接管自动恢复完成 (%s)", reason)
+	return nil
+}
+
+func snapshotTrafficBeforeStop(ctx context.Context, options Options, sessionStartedAtMs int64) {
+	if sessionStartedAtMs <= 0 {
+		return
+	}
+	trafficFile := ""
+	if strings.TrimSpace(options.Home) != "" {
+		trafficFile = paths.New(options.Home).TrafficStats()
+	} else if strings.TrimSpace(options.HostConfig) != "" {
+		trafficFile = filepath.Join(filepath.Dir(filepath.Dir(options.HostConfig)), "data", "telemetry", "traffic.json")
+	}
+	if trafficFile == "" {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	service.SnapshotTraffic(ctx, service.Options{
+		Platform:         options.Platform,
+		HostConfig:       options.HostConfig,
+		TrafficStatsFile: trafficFile,
+		ServiceAPI:       options.ServiceAPI,
+	}, sessionStartedAtMs)
 }
 
 func newBootCompletedWaitCommand(ctx context.Context) *exec.Cmd {

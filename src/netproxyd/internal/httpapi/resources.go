@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -67,6 +68,8 @@ func (s *Server) registerResources() {
 	}
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)
 	s.route("DELETE /api/v1/logs", resourceReadTimeout, false, s.clearLogs)
+	s.route("GET /api/v1/rules/remote", resourceReadTimeout, false, s.listRemoteRules)
+	s.route("POST /api/v1/rules/remote/update", resourceSubscriptionTimeout, true, s.updateRemoteRules)
 }
 
 func (s *Server) readService(ctx context.Context, r *http.Request) (contract.Result, error) {
@@ -180,4 +183,29 @@ func resourceLogKind(query url.Values) (string, error) {
 		return "", invalid("日志类型应为 service 或 core")
 	}
 	return kind, nil
+}
+
+func (s *Server) listRemoteRules(_ context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
+	}
+	items, err := host.ListRemoteRules(s.options)
+	return contract.Success("rules.remote.list", "云端规则列表", map[string]any{"items": items}), err
+}
+
+func (s *Server) updateRemoteRules(ctx context.Context, r *http.Request) (contract.Result, error) {
+	if err := resourceEmptyRequest(r); err != nil {
+		return contract.Result{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	data, err := host.UpdateRemoteRules(ctx, s.options)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	message := fmt.Sprintf("云端规则更新完成：成功 %d/%d", data.Updated, data.Total)
+	if data.Failed > 0 {
+		message = fmt.Sprintf("云端规则更新完成：成功 %d/%d，失败 %d", data.Updated, data.Total, data.Failed)
+	}
+	return contract.Success("rules.remote.updated", message, data), nil
 }

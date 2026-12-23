@@ -6,6 +6,7 @@ import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.core.config.ConfigRepository
+import com.fanjv.netproxy.core.config.RemoteRuleUpdateResult
 import com.fanjv.netproxy.feature.inbound.data.InboundRepository
 import com.fanjv.netproxy.feature.inbound.data.InboundSwitchConfirmationRequired
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ class SingBoxConfigViewModel(
         val request = ++documentsRequest
         documentsJob?.cancel()
         _state.update { it.copy(isLoadingDocuments = true, documentsError = false) }
+        refreshRemoteRulesStatus()
         documentsJob = viewModelScope.launch {
             runCatching { repository.listDocuments() }
                 .onSuccess { documents ->
@@ -182,6 +184,35 @@ class SingBoxConfigViewModel(
             ensureActive()
             result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             onComplete(result.isSuccess)
+        }
+    }
+
+    fun refreshRemoteRulesStatus() {
+        viewModelScope.launch {
+            runCatching { repository.remoteRulesLastUpdated() }
+                .onSuccess { updated ->
+                    ensureActive()
+                    _state.update { it.copy(remoteRulesLastUpdated = updated) }
+                }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+    }
+
+    fun updateRemoteRules(onComplete: (Result<RemoteRuleUpdateResult>) -> Unit = {}) {
+        if (_state.value.isUpdatingRemoteRules) return
+        _state.update { it.copy(isUpdatingRemoteRules = true) }
+        viewModelScope.launch {
+            val result = runCatching { repository.updateRemoteRules() }
+            ensureActive()
+            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = runCatching { repository.remoteRulesLastUpdated() }.getOrNull()
+            _state.update {
+                it.copy(
+                    isUpdatingRemoteRules = false,
+                    remoteRulesLastUpdated = latest ?: it.remoteRulesLastUpdated,
+                )
+            }
+            onComplete(result)
         }
     }
 

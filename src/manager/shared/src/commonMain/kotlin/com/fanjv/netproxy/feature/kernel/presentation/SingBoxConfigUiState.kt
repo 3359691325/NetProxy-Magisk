@@ -11,5 +11,7 @@ data class SingBoxConfigUiState(
     val activeDocumentContent: String = "",
     val activeDocumentRevision: String = "",
     val isLoadingDocument: Boolean = false,
-    val documentLoadError: Boolean = false
+    val documentLoadError: Boolean = false,
+    val isUpdatingRemoteRules: Boolean = false,
+    val remoteRulesLastUpdated: String? = null
 )

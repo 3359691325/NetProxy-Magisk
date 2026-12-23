@@ -734,4 +734,11 @@
     <string name="settings_module_unavailable">Модуль недоступен</string>
     <string name="settings_logs_summary">Журналы службы, ядра и диагностика</string>
     <string name="settings_about_summary">О проекте, версии и лицензиях</string>
+    <string name="singbox_update_remote_rules">Обновить облачные правила</string>
+    <string name="singbox_update_remote_rules_summary">Загрузить актуальные наборы правил в rules/remote</string>
+    <string name="singbox_updating_remote_rules">Обновление облачных правил...</string>
+    <string name="singbox_update_remote_rules_success">Облачные правила обновлены: %1$d/%2$d</string>
+    <string name="singbox_update_remote_rules_partial">Облачные правила обновлены частично: %1$d/%2$d, ошибок: %3$d</string>
+    <string name="singbox_remote_rules_last_updated">Последнее обновление: %1$s</string>
+    <string name="singbox_update_remote_rules_failed">Не удалось обновить облачные правила: %1$s</string>
 </resources>
