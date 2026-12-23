@@ -12,7 +12,13 @@ fun storedTheme(saved: String?, write: (String) -> Unit): ThemeControls {
 }
 
 class ThemeControls(initial: ThemeUiState, private val save: (ThemeUiState) -> Unit) {
-    private val current = MutableStateFlow(initial.copy(pageScale = initial.pageScale.validScale()))
+    private val current = MutableStateFlow(
+        initial.copy(
+            pageScale = initial.pageScale.validScale(),
+            glassBlurStyle = GlassBlurStyle.fromName(initial.glassBlurStyle).name,
+            glassBlurIntensity = initial.glassBlurIntensity.validGlassIntensity(),
+        )
+    )
     val state = current.asStateFlow()
 
     fun setMiuixMonet(enabled: Boolean) = update(current.value.copy(miuixMonet = enabled))
@@ -20,6 +26,8 @@ class ThemeControls(initial: ThemeUiState, private val save: (ThemeUiState) -> U
     fun setColorStyle(style: String) = update(current.value.copy(colorStyle = style))
     fun setColorSpec(spec: String) = update(current.value.copy(colorSpec = spec))
     fun setPageScale(scale: Float) = update(current.value.copy(pageScale = scale.validScale()))
+    fun setGlassBlurStyle(style: String) = update(current.value.copy(glassBlurStyle = GlassBlurStyle.fromName(style).name))
+    fun setGlassBlurIntensity(intensity: Float) = update(current.value.copy(glassBlurIntensity = intensity.validGlassIntensity()))
 
     private fun update(next: ThemeUiState) {
         if (next == current.value) return
@@ -28,4 +36,5 @@ class ThemeControls(initial: ThemeUiState, private val save: (ThemeUiState) -> U
     }
 
     private fun Float.validScale() = if (isFinite()) coerceIn(0.8f, 1.1f) else 1f
+    private fun Float.validGlassIntensity() = if (isFinite()) coerceIn(0.2f, 1.5f) else 1f
 }

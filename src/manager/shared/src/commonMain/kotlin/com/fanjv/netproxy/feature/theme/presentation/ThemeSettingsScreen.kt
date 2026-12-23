@@ -213,6 +213,78 @@ fun ThemeSettingsScreen(
                 )
 
                 groupedCardItems(
+                    keyPrefix = "theme_glass",
+                    outerTopPadding = 12.dp,
+                    items = buildList {
+                        val glassStyles = GlassBlurStyle.entries
+                        val currentStyle = GlassBlurStyle.fromName(theme.glassBlurStyle)
+                        add(CardItem("glassBlurStyle") {
+                            val styleLabels = listOf(
+                                stringResource(Res.string.glass_blur_liquid),
+                                stringResource(Res.string.glass_blur_crystal),
+                                stringResource(Res.string.glass_blur_frosted),
+                                stringResource(Res.string.glass_blur_tinted),
+                                stringResource(Res.string.glass_blur_off),
+                            )
+                            OverlayDropdownPreference(
+                                title = stringResource(Res.string.settings_glass_blur_style),
+                                items = styleLabels,
+                                startAction = {
+                                    Icon(
+                                        MiuixIcons.Symbol.Theme.toImageVector(),
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = null,
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                selectedIndex = glassStyles.indexOf(currentStyle).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    viewModel.setGlassBlurStyle(glassStyles[index].name)
+                                },
+                            )
+                        })
+                        if (currentStyle != GlassBlurStyle.OFF) {
+                            add(CardItem("glassBlurIntensity") {
+                                var intensityValue by remember(theme.glassBlurIntensity) {
+                                    mutableFloatStateOf(theme.glassBlurIntensity)
+                                }
+                                ArrowPreference(
+                                    title = stringResource(Res.string.settings_glass_blur_intensity),
+                                    summary = stringResource(Res.string.settings_glass_blur_intensity_summary),
+                                    startAction = {
+                                        Icon(
+                                            MiuixIcons.Symbol.HighlighterPen.toImageVector(),
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = null,
+                                            tint = colorScheme.onBackground,
+                                        )
+                                    },
+                                    endActions = {
+                                        Text(
+                                            text = "${kotlin.math.round(intensityValue * 100).toInt()}%",
+                                            color = colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = {},
+                                    bottomAction = {
+                                        Slider(
+                                            value = intensityValue,
+                                            onValueChange = { intensityValue = it },
+                                            onValueChangeFinished = { viewModel.setGlassBlurIntensity(intensityValue) },
+                                            valueRange = 0.2f..1.5f,
+                                            showKeyPoints = true,
+                                            keyPoints = listOf(0.5f, 1.0f, 1.5f),
+                                            magnetThreshold = 0.02f,
+                                            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                        )
+                                    },
+                                )
+                            })
+                        }
+                    },
+                )
+
+                groupedCardItems(
                     keyPrefix = "theme_appearance",
                     outerTopPadding = 12.dp,
                     items = listOf(

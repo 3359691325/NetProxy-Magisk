@@ -111,13 +111,17 @@ fun AppBarButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composa
 fun ManagerNavigationBar(items: List<NavigationItem>, selected: Int, onSelect: (Int) -> Unit,
     backdrop: LayerBackdrop?, modifier: Modifier) {
     val scene = glassBackdrop(backdrop)
+    val glassConfig = LocalGlassNavConfig.current
     BoxWithConstraints(
         modifier.fillMaxWidth().padding(top = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        GlassNavigationBar(
-            items.map { GlassNavigationItem(it.icon, it.label, it.label) }, selected, onSelect,
+        PlatformLiquidGlassNavBar(
+            items = items,
+            selected = selected,
+            onSelect = onSelect,
             backdrop = scene,
+            glassConfig = glassConfig,
             modifier = Modifier.padding(horizontal = if (maxWidth < 360.dp) 16.dp else 24.dp)
                 .widthIn(max = 410.dp),
         )

@@ -752,4 +752,16 @@
     <string name="web_editor_copy">复制</string>
     <string name="web_editor_paste">粘贴</string>
     <string name="web_editor_select_all">全选</string>
+    <string name="settings_glass_blur_style">液态玻璃风格</string>
+    <string name="settings_glass_blur_intensity">玻璃折射与模糊度</string>
+    <string name="settings_glass_blur_intensity_summary">调节底部导航栏苹果液态玻璃折射与模糊强度</string>
+    <string name="glass_blur_liquid">液态玻璃</string>
+    <string name="glass_blur_crystal">晶透轻磨砂</string>
+    <string name="glass_blur_frosted">厚重毛玻璃</string>
+    <string name="glass_blur_tinted">主题色玻璃</string>
+    <string name="glass_blur_off">关闭效果</string>
+    <string name="settings_module_ready">模块已就绪</string>
+    <string name="settings_module_unavailable">模块未就绪</string>
+    <string name="settings_logs_summary">运行日志、内核日志与诊断信息</string>
+    <string name="settings_about_summary">项目信息、版本与开源许可</string>
 </resources>

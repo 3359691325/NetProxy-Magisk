@@ -75,6 +75,10 @@ fun SettingsScreen(
             BlurredBar(backdrop) {
                 TopAppBar(
                     title = stringResource(Res.string.settings),
+                    subtitle = stringResource(
+                        if (availability?.available == true) Res.string.settings_module_ready
+                        else Res.string.settings_module_unavailable
+                    ),
                     scrollBehavior = scrollBehavior
                 )
             }
@@ -203,6 +207,7 @@ fun SettingsScreen(
                         CardItem("logs") {
                             ArrowPreference(
                                 title = stringResource(Res.string.logs),
+                                summary = stringResource(Res.string.settings_logs_summary),
                                 startAction = {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Document.toImageVector(),
@@ -217,6 +222,7 @@ fun SettingsScreen(
                         CardItem("about") {
                             ArrowPreference(
                                 title = stringResource(Res.string.about),
+                                summary = stringResource(Res.string.settings_about_summary),
                                 startAction = {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Info.toImageVector(),

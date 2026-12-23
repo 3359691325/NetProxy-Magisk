@@ -726,4 +726,16 @@
     <string name="web_editor_copy">Copy</string>
     <string name="web_editor_paste">Paste</string>
     <string name="web_editor_select_all">Select all</string>
+    <string name="settings_glass_blur_style">Liquid Glass Style</string>
+    <string name="settings_glass_blur_intensity">Glass Intensity</string>
+    <string name="settings_glass_blur_intensity_summary">Adjust bottom bar refraction and blur intensity</string>
+    <string name="glass_blur_liquid">Liquid Glass</string>
+    <string name="glass_blur_crystal">Crystal Clear</string>
+    <string name="glass_blur_frosted">Frosted Glass</string>
+    <string name="glass_blur_tinted">Tinted Glass</string>
+    <string name="glass_blur_off">Off</string>
+    <string name="settings_module_ready">Module Ready</string>
+    <string name="settings_module_unavailable">Module Unavailable</string>
+    <string name="settings_logs_summary">Runtime logs, kernel logs and diagnostics</string>
+    <string name="settings_about_summary">Project info, version and open-source licenses</string>
 </resources>

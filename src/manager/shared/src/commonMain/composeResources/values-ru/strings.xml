@@ -722,4 +722,16 @@
     <string name="web_editor_copy">Копировать</string>
     <string name="web_editor_paste">Вставить</string>
     <string name="web_editor_select_all">Выбрать всё</string>
+    <string name="settings_glass_blur_style">Стиль жидкого стекла</string>
+    <string name="settings_glass_blur_intensity">Интенсивность стекла</string>
+    <string name="settings_glass_blur_intensity_summary">Настройка преломления и размытия нижней панели</string>
+    <string name="glass_blur_liquid">Жидкое стекло</string>
+    <string name="glass_blur_crystal">Кристальное</string>
+    <string name="glass_blur_frosted">Матовое стекло</string>
+    <string name="glass_blur_tinted">Тонированное стекло</string>
+    <string name="glass_blur_off">Выкл.</string>
+    <string name="settings_module_ready">Модуль готов</string>
+    <string name="settings_module_unavailable">Модуль недоступен</string>
+    <string name="settings_logs_summary">Журналы службы, ядра и диагностика</string>
+    <string name="settings_about_summary">О проекте, версии и лицензиях</string>
 </resources>

@@ -726,4 +726,16 @@
     <string name="web_editor_copy">Copiar</string>
     <string name="web_editor_paste">Colar</string>
     <string name="web_editor_select_all">Selecionar tudo</string>
+    <string name="settings_glass_blur_style">Estilo Liquid Glass</string>
+    <string name="settings_glass_blur_intensity">Intensidade do vidro</string>
+    <string name="settings_glass_blur_intensity_summary">Ajuste a refração e o desfoque da barra inferior</string>
+    <string name="glass_blur_liquid">Liquid Glass</string>
+    <string name="glass_blur_crystal">Cristalino</string>
+    <string name="glass_blur_frosted">Vidro fosco</string>
+    <string name="glass_blur_tinted">Vidro colorido</string>
+    <string name="glass_blur_off">Desativado</string>
+    <string name="settings_module_ready">Módulo pronto</string>
+    <string name="settings_module_unavailable">Módulo indisponível</string>
+    <string name="settings_logs_summary">Logs de execução, núcleo e diagnósticos</string>
+    <string name="settings_about_summary">Informações do projeto, versão e licenças</string>
 </resources>

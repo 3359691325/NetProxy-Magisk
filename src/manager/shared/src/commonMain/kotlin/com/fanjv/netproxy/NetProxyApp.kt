@@ -66,6 +66,9 @@ import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
 import com.fanjv.netproxy.feature.settings.presentation.NetworkMatchingScreen
 import com.fanjv.netproxy.feature.settings.presentation.SettingsScreen
+import com.fanjv.netproxy.core.ui.component.GlassNavConfig
+import com.fanjv.netproxy.core.ui.component.LocalGlassNavConfig
+import com.fanjv.netproxy.feature.theme.presentation.GlassBlurStyle
 import com.fanjv.netproxy.feature.theme.presentation.ThemeControls
 import com.fanjv.netproxy.feature.theme.presentation.ThemeSettingsScreen
 import com.fanjv.netproxy.navigation.AppDestination
@@ -134,6 +137,10 @@ fun NetProxyApp(
         LocalDensity provides density,
         LocalManagerWindow provides layout,
         LocalHostAvailability provides availability,
+        LocalGlassNavConfig provides GlassNavConfig(
+            style = GlassBlurStyle.fromName(theme.glassBlurStyle),
+            intensity = theme.glassBlurIntensity,
+        ),
     ) {
         NetProxyTheme(
             miuixMonet = theme.miuixMonet,
