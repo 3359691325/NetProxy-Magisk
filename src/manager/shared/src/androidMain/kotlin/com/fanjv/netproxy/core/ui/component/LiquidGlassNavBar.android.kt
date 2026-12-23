@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -292,6 +292,7 @@ private data class LiquidGlassPreset(
     val specStrength: Float,
     val saturation: Float,
     val adaptiveTint: Boolean,
+    val tintAlpha: Float,
     val dimAmount: Float,
     val glassTintAlpha: Float,
 )
@@ -300,56 +301,60 @@ private fun presetFor(style: GlassBlurStyle, intensity: Float): LiquidGlassPrese
     val k = intensity.coerceIn(0.2f, 1.5f)
     return when (style) {
         GlassBlurStyle.LIQUID -> LiquidGlassPreset(
-            blurDp = 7f * k,
-            refractDp = 22f * k,
-            bevelDp = 18f,
+            blurDp = 2.4f * k,
+            refractDp = 26f * k,
+            bevelDp = 20f,
             falloff = 2.0f,
-            rimSoftDp = 1.2f,
-            dispersion = 0.24f * k.coerceAtMost(1.2f),
-            specStrength = 0.95f,
-            saturation = 128f,
-            adaptiveTint = true,
-            dimAmount = 0.02f,
+            rimSoftDp = 0.8f,
+            dispersion = 0.30f * k.coerceAtMost(1.25f),
+            specStrength = 1.18f,
+            saturation = 135f,
+            adaptiveTint = false,
+            tintAlpha = 0.08f,
+            dimAmount = 0f,
             glassTintAlpha = 0f,
         )
         GlassBlurStyle.CRYSTAL -> LiquidGlassPreset(
-            blurDp = 3.5f * k,
-            refractDp = 16f * k,
-            bevelDp = 14f,
+            blurDp = 1.0f * k,
+            refractDp = 20f * k,
+            bevelDp = 16f,
             falloff = 2.2f,
-            rimSoftDp = 0.8f,
-            dispersion = 0.16f * k.coerceAtMost(1.2f),
-            specStrength = 0.88f,
-            saturation = 118f,
-            adaptiveTint = true,
+            rimSoftDp = 0.5f,
+            dispersion = 0.22f * k.coerceAtMost(1.2f),
+            specStrength = 1.12f,
+            saturation = 125f,
+            adaptiveTint = false,
+            tintAlpha = 0.04f,
             dimAmount = 0f,
             glassTintAlpha = 0f,
         )
         GlassBlurStyle.FROSTED -> LiquidGlassPreset(
-            blurDp = 18f * k,
+            blurDp = 16f * k,
             refractDp = 10f * k,
             bevelDp = 12f,
             falloff = 1.4f,
-            rimSoftDp = 1.6f,
+            rimSoftDp = 1.4f,
             dispersion = 0.08f,
-            specStrength = 0.65f,
+            specStrength = 0.72f,
             saturation = 112f,
-            adaptiveTint = true,
-            dimAmount = 0.04f,
+            adaptiveTint = false,
+            tintAlpha = 0.22f,
+            dimAmount = 0f,
             glassTintAlpha = 0f,
         )
         GlassBlurStyle.TINTED -> LiquidGlassPreset(
-            blurDp = 9f * k,
-            refractDp = 20f * k,
-            bevelDp = 16f,
+            blurDp = 3.5f * k,
+            refractDp = 24f * k,
+            bevelDp = 18f,
             falloff = 2.0f,
-            rimSoftDp = 1.2f,
-            dispersion = 0.20f * k.coerceAtMost(1.2f),
-            specStrength = 0.90f,
-            saturation = 122f,
-            adaptiveTint = true,
-            dimAmount = 0.02f,
-            glassTintAlpha = 0.24f,
+            rimSoftDp = 0.8f,
+            dispersion = 0.24f * k.coerceAtMost(1.2f),
+            specStrength = 1.08f,
+            saturation = 126f,
+            adaptiveTint = false,
+            tintAlpha = 0.06f,
+            dimAmount = 0f,
+            glassTintAlpha = 0.20f,
         )
         GlassBlurStyle.OFF -> LiquidGlassPreset(
             blurDp = 0f,
@@ -361,6 +366,7 @@ private fun presetFor(style: GlassBlurStyle, intensity: Float): LiquidGlassPrese
             specStrength = 0f,
             saturation = 100f,
             adaptiveTint = false,
+            tintAlpha = 0f,
             dimAmount = 0f,
             glassTintAlpha = 0f,
         )
@@ -430,8 +436,18 @@ private fun AppleLiquidGlassNavBarApi33(
     val primaryColor = colorScheme.primary
     val surfaceColor = colorScheme.surface
     val onSurfaceColor = colorScheme.onSurface
+    val isDark = surfaceColor.luminance() < 0.5f
     val fallbackBg = surfaceColor.copy(alpha = 0.86f)
-    val pillHighlight = primaryColor.copy(alpha = if (isPressed) 0.18f else 0.13f)
+    val pillHighlight = if (isDark) {
+        Color.White.copy(alpha = if (isPressed) 0.20f else 0.14f)
+    } else {
+        Color.White.copy(alpha = if (isPressed) 0.52f else 0.38f)
+    }
+    val rimBorderColor = if (isDark) {
+        Color.White.copy(alpha = 0.22f)
+    } else {
+        Color.White.copy(alpha = 0.65f)
+    }
 
     Box(
         modifier = modifier
@@ -439,12 +455,6 @@ private fun AppleLiquidGlassNavBarApi33(
             .padding(bottom = 10.dp)
             .fillMaxWidth()
             .height(64.dp)
-            .shadow(
-                elevation = 14.dp,
-                shape = CircleShape,
-                ambientColor = Color.Black.copy(alpha = 0.16f),
-                spotColor = Color.Black.copy(alpha = 0.22f),
-            )
             .clip(CircleShape)
             .onGloballyPositioned { coords ->
                 barRootOffset = coords.positionInRoot()
@@ -525,7 +535,12 @@ private fun AppleLiquidGlassNavBarApi33(
                 } else {
                     0
                 }
-                val fallbackTintArgb = surfaceColor.copy(alpha = 0.18f).toArgb()
+                val glassVeilColor = if (isDark) {
+                    Color.White.copy(alpha = preset.tintAlpha * 0.7f)
+                } else {
+                    Color.White.copy(alpha = preset.tintAlpha)
+                }
+                val fallbackTintArgb = glassVeilColor.toArgb()
 
                 shader.setFloatUniform("margin", margin.toFloat())
                 shader.setFloatUniform("viewSize", size.width, size.height)
@@ -604,6 +619,15 @@ private fun AppleLiquidGlassNavBarApi33(
                     topLeft = Offset(indLeft, padPx),
                     size = Size(indWidth, indHeight),
                     cornerRadius = CornerRadius(indHeight / 2f, indHeight / 2f),
+                )
+                // 外圈极细苹果玻璃亮边
+                val strokeW = with(density) { 0.75.dp.toPx() }
+                drawRoundRect(
+                    color = rimBorderColor,
+                    topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                    size = Size(size.width - strokeW, size.height - strokeW),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                    style = Stroke(width = strokeW),
                 )
             },
     ) {

@@ -28,6 +28,7 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 @Composable
 fun ManagerHomePager(
@@ -58,6 +59,7 @@ internal fun ManagerHomeScaffold(
     content: @Composable (Modifier, Dp) -> Unit,
 ) {
     val compact = LocalManagerWindow.current == ManagerWindow.Compact
+    val pageSurface = colorScheme.surface
     val backdrop = if (compact) rememberBlurBackdrop() else null
     val useLensCapture = compact && platformSupportsLiquidGlassLens()
     val captureLayer = if (useLensCapture) rememberGraphicsLayer() else null
@@ -77,7 +79,10 @@ internal fun ManagerHomeScaffold(
                 Modifier
                     .onGloballyPositioned { coords -> contentRootOffset = coords.positionInRoot() }
                     .drawWithContent {
-                        captureLayer.record { this@drawWithContent.drawContent() }
+                        captureLayer.record {
+                            drawRect(pageSurface)
+                            this@drawWithContent.drawContent()
+                        }
                         drawLayer(captureLayer)
                     }
             } else {
