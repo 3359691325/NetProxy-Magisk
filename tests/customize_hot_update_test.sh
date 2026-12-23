@@ -526,7 +526,7 @@ test_hot_update_latest_data() (
   assert_value "$LIVE/module.prop" version=current
   assert_value "$USER_HOME/data/catalog/default/provider.json" latest-provider
   [ -f "$LIVE/update" ]
-  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 3 ]
+  [ "$(grep -Fxc 'check' "$CALL_LOG")" -eq 2 ]
   grep -q '^\(resume\|idle\)$' "$CALL_LOG"
 
   reset_modules

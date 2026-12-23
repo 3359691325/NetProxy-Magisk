@@ -287,7 +287,9 @@ prepare_home() {
   fi
   MODPATH="$MODPATH" NETPROXY_HOME="$USER_HOME" "$MODPATH/bin/netproxyd" "install-stage-$INSTALL_MODE" || return 1
   if [ "$INSTALL_MODE" = preserve ]; then
-    verify_home
+    # preserve 模式已在上方通过 install-stage-preserve 校验，不得在持锁期间再调用会抢同类文件锁的 verify_home，
+    # 避免与 with_user_data_locks 产生自锁死锁；完整 verify_home 将在释放锁后于主流程执行。
+    return 0
   else
     verify_home "$MODPATH/.home.pending" || return 1
     MODPATH="$MODPATH" "$MODPATH/bin/netproxyd" install-commit-stage
@@ -357,7 +359,10 @@ with_user_data_locks() (
 # 参数: 无。
 # 返回: 0=当前事务已恢复且快照完成，1=失败。
 synchronize_user_data() {
-  with_user_data_locks prepare_home
+  with_user_data_locks prepare_home || return 1
+  if [ "$INSTALL_MODE" = preserve ] && [ ! -d "$MODPATH/.home" ]; then
+    verify_home || return 1
+  fi
 }
 
 #######################################
