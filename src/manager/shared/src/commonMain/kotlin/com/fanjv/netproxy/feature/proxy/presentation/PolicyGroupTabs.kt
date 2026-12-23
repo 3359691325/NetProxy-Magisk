@@ -1,6 +1,5 @@
 package com.fanjv.netproxy.feature.proxy.presentation
 
-import com.fanjv.netproxy.core.ui.component.platformSupportsGlassBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -21,13 +20,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.fanjv.netproxy.core.ui.component.liquidGlassSurface
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.glass.glass
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -61,20 +62,13 @@ fun PolicyGroupTabs(
     val defaults = GlassSegmentedTabRowDefaults
     val shape = defaults.shape()
     val colors = MiuixTheme.colorScheme
-    val material = if (backdrop != null && platformSupportsGlassBlur()) {
-        Modifier.glass(
-            backdrop = backdrop,
-            shape = shape,
-            material = defaults.material(),
-            stroke = defaults.stroke(),
-            shading = false,
-        )
-    } else Modifier
+    val isDark = colors.surface.luminance() < 0.5f
+    val activePillColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.46f)
 
-    // The glass track stays put; the labels and their selection move together.
+    // 通透液态玻璃轨道（不叠加不透明灰底），标签与选中态胶囊在玻璃表面平滑滑动。
     BoxWithConstraints(
         modifier.fillMaxWidth().height(defaults.Height).clip(shape)
-            .background(colors.surfaceContainer).then(material).padding(defaults.TrackPadding),
+            .liquidGlassSurface(cornerRadius = 999.dp).padding(defaults.TrackPadding),
     ) {
         val viewportWidth = maxWidth
         val equalShare = (viewportWidth - defaults.TabGap * (labels.size - 1)) / labels.size
@@ -92,7 +86,7 @@ fun PolicyGroupTabs(
                         .widthIn(min = minTabWidth, max = viewportWidth)
                         .fillMaxHeight()
                         .clip(tabShape)
-                        .then(if (active) Modifier.background(colors.primaryContainer) else Modifier)
+                        .then(if (active) Modifier.background(activePillColor) else Modifier)
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
                         .padding(horizontal = defaults.TabPaddingHorizontal),
                     contentAlignment = Alignment.Center,
@@ -100,7 +94,7 @@ fun PolicyGroupTabs(
                     Text(
                         text = label,
                         style = if (active) MiuixTheme.textStyles.subtitle else MiuixTheme.textStyles.body2,
-                        color = if (active) colors.onPrimaryContainer else colors.onSurface,
+                        color = if (active) colors.primary else colors.onSurface.copy(alpha = 0.80f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

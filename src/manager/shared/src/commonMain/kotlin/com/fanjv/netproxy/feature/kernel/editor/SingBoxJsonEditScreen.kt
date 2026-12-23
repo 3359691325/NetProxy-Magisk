@@ -42,6 +42,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
+import kotlinx.serialization.json.JsonObject
+import com.fanjv.netproxy.feature.kernel.presentation.SingBoxVisualJsonHelper
+import com.fanjv.netproxy.feature.kernel.presentation.SingBoxVisualEditor
+import com.fanjv.netproxy.core.ui.component.AppContentCard
+import com.fanjv.netproxy.core.ui.component.liquidGlassSurface
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
@@ -76,6 +89,8 @@ import com.fanjv.netproxy.feature.kernel.presentation.SingBoxDocumentSaveResult
 import com.fanjv.netproxy.feature.kernel.presentation.documentTitle
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -128,6 +143,7 @@ fun SingBoxJsonEditScreen(
     var hasLoaded by remember(documentId, controller) {
         mutableStateOf(controller.getText().isNotEmpty() || controller.isModified)
     }
+    var isVisualMode by rememberSaveable(documentId) { mutableStateOf(true) }
     // 重建页面后保留草稿的版本，不能用重新读取的版本替旧草稿通过冲突检查。
     var documentRevision by rememberSaveable(documentId) { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
@@ -183,6 +199,22 @@ fun SingBoxJsonEditScreen(
             !controller.isComposing && !isSaving && !showBackendConfirmation
 
     val documentVersion = controller.documentVersion
+    val parsedVisualRoot: JsonObject? = remember(documentVersion, hasLoaded) {
+        if (!hasLoaded) null
+        else runCatching {
+            singBoxSchemaJson.parseToJsonElement(controller.getText()).jsonObject
+        }.getOrNull()
+    }
+
+    fun applyVisualRoot(updated: JsonObject) {
+        if (!isEditable || isSaving || showBackendConfirmation) return
+        val formatted = SingBoxVisualJsonHelper.encodePretty(updated)
+        controller.replaceRange(
+            TextPosition(0, 0),
+            TextPosition(Int.MAX_VALUE, Int.MAX_VALUE),
+            formatted,
+        )
+    }
     LaunchedEffect(documentVersion) {
         formatJob?.cancel()
         saveErrorText = ""
@@ -323,6 +355,7 @@ fun SingBoxJsonEditScreen(
     PlatformBackHandler(enabled = !isExiting) { requestExit() }
 
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val editorScroll = remember(documentId) { mutableFloatStateOf(0f) }
     val editorContentOffset = remember(editorScroll) { { -editorScroll.floatValue } }
     val palette = MiuixTheme.colorScheme
@@ -363,15 +396,43 @@ fun SingBoxJsonEditScreen(
         topBar = {
             if (compactInput) {
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)))
-            } else BlurredBar(backdrop) {
+            } else BlurredBar(backdrop, liquidBackdrop) {
                 TopAppBar(
                     compact = true,
                     title = displayFilename,
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
-                    contentOffset = editorContentOffset,
+                    contentOffset = if (isVisualMode) ({ 0f }) else editorContentOffset,
                     subtitle = if (hasLoaded && !isEditable) stringResource(Res.string.json_editor_read_only) else "",
                     navigationIcon = { BackIconButton { requestExit() } },
                     actions = {
+                        if (hasLoaded) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { isVisualMode = !isVisualMode }
+                                    .liquidGlassSurface(cornerRadius = 999.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isVisualMode) Icons.Rounded.Code else Icons.Rounded.Tune,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (isVisualMode) Res.string.visual_editor_mode_json
+                                        else Res.string.visual_editor_mode_visual
+                                    ),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                         if (validationMessage.isNotBlank()) {
                             IconButton(onClick = {
                                 if (saveFailureDetail.isNotBlank()) showSaveFailureDialog = true
@@ -402,7 +463,7 @@ fun SingBoxJsonEditScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(editorColors.background)
+                .background(if (isVisualMode) MiuixTheme.colorScheme.background else editorColors.background)
                 .consumeWindowInsets(innerPadding)
                 .padding(
                     start = innerPadding.calculateStartPadding(layoutDirection),
@@ -411,27 +472,74 @@ fun SingBoxJsonEditScreen(
                 .windowInsetsPadding(bottomInsets),
         ) {
             // 只采样正文，避免悬浮工具栏采样到自身。
-            Box(Modifier.matchParentSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
-                CompositionLocalProvider(
-                    LocalOverscrollFactory provides null,
-                ) {
-                    CodeEditor(
-                        controller = controller,
-                        colors = editorColors,
-                        readOnly = !isEditable || !hasLoaded || isSaving || showBackendConfirmation,
-                        softWrap = softWrap,
-                        bottomContentInset = toolbarInset,
-                        compactSearch = compactInput || window.containerSize.height < with(density) { 420.dp.roundToPx() },
-                        completionProvider = completionProvider.takeIf {
-                            !isExiting
-                        },
-                        highlighter = highlighter,
-                        topContentInset = innerPadding.calculateTopPadding(),
-                        onTopContentScroll = { editorScroll.floatValue = it },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+            Box(Modifier.matchParentSize().captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+                if (isVisualMode && hasLoaded && !configState.documentLoadError) {
+                    val rootObj = parsedVisualRoot
+                    if (rootObj != null) {
+                        SingBoxVisualEditor(
+                            documentId = documentId,
+                            section = document?.section.orEmpty(),
+                            category = document?.category,
+                            editable = isEditable && !isSaving && !showBackendConfirmation,
+                            root = rootObj,
+                            contentPadding = innerPadding,
+                            onRootChange = ::applyVisualRoot,
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .padding(20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppContentCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                insideMargin = PaddingValues(18.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.visual_editor_invalid_json_title),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MiuixTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.visual_editor_invalid_json_summary),
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                AppDialogButton(
+                                    text = stringResource(Res.string.visual_editor_switch_to_json),
+                                    role = DialogActionRole.Primary,
+                                    onClick = { isVisualMode = false },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    CompositionLocalProvider(
+                        LocalOverscrollFactory provides null,
+                    ) {
+                        CodeEditor(
+                            controller = controller,
+                            colors = editorColors,
+                            readOnly = !isEditable || !hasLoaded || isSaving || showBackendConfirmation,
+                            softWrap = softWrap,
+                            bottomContentInset = toolbarInset,
+                            compactSearch = compactInput || window.containerSize.height < with(density) { 420.dp.roundToPx() },
+                            completionProvider = completionProvider.takeIf {
+                                !isExiting
+                            },
+                            highlighter = highlighter,
+                            topContentInset = innerPadding.calculateTopPadding(),
+                            onTopContentScroll = { editorScroll.floatValue = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
-
                 if (configState.documentLoadError) {
                     Text(
                         stringResource(Res.string.json_load_failed),
@@ -447,7 +555,7 @@ fun SingBoxJsonEditScreen(
             }
 
             val toolbarEnabled = hasLoaded && !isSaving && !showBackendConfirmation
-            if (!compactInput) EditorActionBar(
+            if (!isVisualMode && !compactInput) EditorActionBar(
                 backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .onSizeChanged { toolbarHeight = it.height },
@@ -596,6 +704,7 @@ fun SingBoxJsonEditScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
+                            isVisualMode = false
                             issue.line?.let { controller.jumpToLine((it - 1).coerceAtLeast(0)) }
                             showSchemaIssuesDialog = false
                         }

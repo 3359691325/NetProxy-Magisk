@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.selected as semanticSelected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fanjv.netproxy.feature.theme.presentation.GlassBlurStyle
@@ -670,4 +671,196 @@ private fun AppleLiquidGlassNavBarApi33(
             }
         }
     }
+}
+
+/**
+ * 通用通透苹果液态玻璃表面修饰符（Android 13+ / API 33+ 使用同一套 AGSL 光学透镜实时折射，绝不加灰底）。
+ */
+@Composable
+actual fun Modifier.liquidGlassSurface(
+    cornerRadius: Dp,
+    backdropState: LiquidGlassBackdropState?,
+): Modifier {
+    val glassConfig = LocalGlassNavConfig.current
+    val activeBackdrop = backdropState ?: LocalBarLiquidGlassBackdrop.current
+    val surfaceColor = colorScheme.surface
+    val primaryColor = colorScheme.primary
+    val isDark = surfaceColor.luminance() < 0.5f
+    val density = LocalDensity.current
+
+    if (glassConfig.style == GlassBlurStyle.OFF) {
+        val plainBg = surfaceColor.copy(alpha = 0.92f)
+        val borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+        return this.drawBehind {
+            val r = min(with(density) { cornerRadius.toPx() }, min(size.width, size.height) / 2f)
+            drawRoundRect(color = plainBg, cornerRadius = CornerRadius(r, r))
+            val strokeW = with(density) { 0.75.dp.toPx() }
+            drawRoundRect(
+                color = borderColor,
+                topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                size = Size(size.width - strokeW, size.height - strokeW),
+                cornerRadius = CornerRadius(r, r),
+                style = Stroke(width = strokeW),
+            )
+        }
+    }
+
+    val rimBorderColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.65f)
+
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || activeBackdrop == null) {
+        // 无独立背景捕获层或 Android 13 以下：仅保留通透微光与 0.75dp 玻璃亮边，不叠加灰底。
+        val veilColor = when (glassConfig.style) {
+            GlassBlurStyle.TINTED -> primaryColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+            GlassBlurStyle.FROSTED -> Color.White.copy(alpha = if (isDark) 0.14f else 0.44f)
+            GlassBlurStyle.CRYSTAL -> Color.White.copy(alpha = if (isDark) 0.06f else 0.24f)
+            else -> Color.White.copy(alpha = if (isDark) 0.10f else 0.34f)
+        }
+        return this.drawBehind {
+            val r = min(with(density) { cornerRadius.toPx() }, min(size.width, size.height) / 2f)
+            drawRoundRect(color = veilColor, cornerRadius = CornerRadius(r, r))
+            val strokeW = with(density) { 0.75.dp.toPx() }
+            drawRoundRect(
+                color = rimBorderColor,
+                topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                size = Size(size.width - strokeW, size.height - strokeW),
+                cornerRadius = CornerRadius(r, r),
+                style = Stroke(width = strokeW),
+            )
+        }
+    }
+
+    val holder = remember { ComposeLiquidLensHolder() }
+    DisposableEffect(holder) { onDispose { holder.release() } }
+    var surfaceRootOffset by remember { mutableStateOf(Offset.Zero) }
+    val preset = remember(glassConfig.style, glassConfig.intensity) {
+        presetFor(glassConfig.style, glassConfig.intensity)
+    }
+
+    return this
+        .onGloballyPositioned { coords -> surfaceRootOffset = coords.positionInRoot() }
+        .drawBehind {
+            val width = size.width.toInt()
+            val height = size.height.toInt()
+            if (width <= 0 || height <= 0) return@drawBehind
+            val r = min(with(density) { cornerRadius.toPx() }, min(size.width, size.height) / 2f)
+            val nativeCanvas = drawContext.canvas.nativeCanvas
+            val shader = if (nativeCanvas.isHardwareAccelerated) holder.ensureShader() else null
+            if (shader == null) {
+                val veil = Color.White.copy(alpha = if (isDark) 0.10f else 0.34f)
+                drawRoundRect(color = veil, cornerRadius = CornerRadius(r, r))
+                val strokeW = with(density) { 0.75.dp.toPx() }
+                drawRoundRect(
+                    color = rimBorderColor,
+                    topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                    size = Size(size.width - strokeW, size.height - strokeW),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(width = strokeW),
+                )
+                return@drawBehind
+            }
+
+            val blurPx = with(density) { preset.blurDp.dp.toPx() }
+            val refractPx = with(density) { (preset.refractDp * 0.78f).dp.toPx() }
+            val bevelPx = with(density) { min(preset.bevelDp, min(size.width, size.height) / density.density * 0.45f).dp.toPx() }
+            val rimSoftPx = with(density) { preset.rimSoftDp.dp.toPx() }
+            val rimBandMaxPx = with(density) { 5.dp.toPx() }
+            val margin = ceil(max(blurPx * 2f, refractPx * 1.4f)).toInt().coerceIn(8, 56)
+            val recW = width + 2 * margin
+            val recH = height + 2 * margin
+
+            val contentRoot = activeBackdrop.rootOffset()
+            val offsetX = surfaceRootOffset.x - contentRoot.x
+            val offsetY = surfaceRootOffset.y - contentRoot.y
+            val halfW = size.width / 2f
+            val halfH = size.height / 2f
+
+            val tintArgb = if (preset.glassTintAlpha > 0.002f) {
+                primaryColor.copy(alpha = preset.glassTintAlpha).toArgb()
+            } else {
+                0
+            }
+            val glassVeilColor = if (isDark) {
+                Color.White.copy(alpha = preset.tintAlpha * 0.7f)
+            } else {
+                Color.White.copy(alpha = preset.tintAlpha)
+            }
+            val fallbackTintArgb = glassVeilColor.toArgb()
+
+            shader.setFloatUniform("margin", margin.toFloat())
+            shader.setFloatUniform("viewSize", size.width, size.height)
+            shader.setFloatUniform("shape1", halfW, halfH, halfW, halfH)
+            shader.setFloatUniform("radii1", r, r, r, r)
+            shader.setFloatUniform("shape2", 0f, 0f, 0f, 0f)
+            shader.setFloatUniform("radius2", 0f)
+            shader.setFloatUniform("blendK", 0f)
+            shader.setFloatUniform("bevel", bevelPx.coerceAtLeast(1f))
+            shader.setFloatUniform("refractPx", refractPx)
+            shader.setFloatUniform("falloff", preset.falloff)
+            shader.setFloatUniform("rimSoft", rimSoftPx)
+            shader.setFloatUniform("sampleLo", margin + 1f, margin + 1f)
+            shader.setFloatUniform("sampleHi", margin + size.width - 1f, margin + size.height - 1f)
+            shader.setFloatUniform("dispersion", preset.dispersion)
+            shader.setFloatUniform("lightDir", -0.64f, -0.77f)
+            shader.setFloatUniform("specStrength", preset.specStrength)
+            shader.setFloatUniform("rimBandMax", rimBandMaxPx)
+            shader.setFloatUniform(
+                "tintColor",
+                AndroidColor.red(fallbackTintArgb) / 255f,
+                AndroidColor.green(fallbackTintArgb) / 255f,
+                AndroidColor.blue(fallbackTintArgb) / 255f,
+                AndroidColor.alpha(fallbackTintArgb) / 255f,
+            )
+            shader.setFloatUniform("adaptiveTint", 0f)
+            shader.setFloatUniform(
+                "glassTint",
+                AndroidColor.red(tintArgb) / 255f,
+                AndroidColor.green(tintArgb) / 255f,
+                AndroidColor.blue(tintArgb) / 255f,
+                AndroidColor.alpha(tintArgb) / 255f,
+            )
+            shader.setFloatUniform("dimAmount", 0f)
+            shader.setFloatUniform("satFactor", preset.saturation / 100f)
+            shader.setFloatUniform("press", 0f)
+            shader.setFloatUniform("touchPos", halfW, halfH)
+            shader.setFloatUniform("touchAmp", 0f)
+
+            val lensEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
+            val chainEffect = if (blurPx > 0.5f) {
+                RenderEffect.createChainEffect(
+                    lensEffect,
+                    RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP),
+                )
+            } else {
+                lensEffect
+            }
+
+            val node = holder.renderNode
+            node.setRenderEffect(chainEffect)
+            node.setPosition(-margin, -margin, width + margin, height + margin)
+            val recCanvas = node.beginRecording(recW, recH)
+            try {
+                holder.drawScope.draw(
+                    density = this,
+                    layoutDirection = layoutDirection,
+                    canvas = Canvas(recCanvas),
+                    size = Size(recW.toFloat(), recH.toFloat()),
+                ) {
+                    translate(left = margin - offsetX, top = margin - offsetY) {
+                        drawLayer(activeBackdrop.layer)
+                    }
+                }
+            } finally {
+                node.endRecording()
+            }
+            nativeCanvas.drawRenderNode(node)
+
+            val strokeW = with(density) { 0.75.dp.toPx() }
+            drawRoundRect(
+                color = rimBorderColor,
+                topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                size = Size(size.width - strokeW, size.height - strokeW),
+                cornerRadius = CornerRadius(r, r),
+                style = Stroke(width = strokeW),
+            )
+        }
 }

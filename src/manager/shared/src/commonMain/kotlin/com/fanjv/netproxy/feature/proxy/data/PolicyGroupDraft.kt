@@ -51,6 +51,7 @@ data class PolicyGroupDocument(
     val originalTag: String?,
     val memberTags: List<String>,
     val providerChoices: List<String>,
+    val providerNodes: Map<String, List<String>> = emptyMap(),
     val endpoints: List<JsonObject> = emptyList(),
 ) {
     private val index = originalTag?.let { tag ->

@@ -52,6 +52,8 @@ import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.StatusTag
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
 import com.fanjv.netproxy.feature.catalog.model.CatalogNode
@@ -84,6 +86,7 @@ fun SubscriptionDetailsScreen(
     val clipboard = LocalClipboard.current
     val snackbarHostState = rememberAppSnackbarHostState()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
     var actionNode by remember { mutableStateOf<CatalogNode?>(null) }
 
@@ -115,7 +118,7 @@ fun SubscriptionDetailsScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 TopAppBar(
                     title = stringResource(Res.string.resource_details),
                     scrollBehavior = scrollBehavior,
@@ -157,7 +160,8 @@ fun SubscriptionDetailsScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .scrollEndHaptic()
                     .overScrollVertical()

@@ -151,6 +151,10 @@ func RequestPolicyDelay(ctx context.Context, options Options, target service.Pol
 	return service.RequestPolicyDelay(ctx, networkControlOptions(options), target)
 }
 
+func TestNodeLatency(ctx context.Context, options Options, target service.NodeLatencyTarget) (service.NodeLatency, error) {
+	return service.TestNodeLatency(ctx, networkControlOptions(options), paths.RuntimeConfig(options.RuntimeDir), target)
+}
+
 func ReadConnections(ctx context.Context, options Options) (service.ConnectionsSnapshot, error) {
 	coreLogPath, _ := LogFile(options, "core")
 	return service.ReadConnections(ctx, networkControlOptions(options), paths.RuntimeConfig(options.RuntimeDir), coreLogPath)

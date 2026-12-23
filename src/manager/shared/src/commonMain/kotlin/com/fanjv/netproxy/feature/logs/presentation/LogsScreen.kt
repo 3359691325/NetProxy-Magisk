@@ -66,6 +66,9 @@ import com.fanjv.netproxy.core.ui.component.deferredTopPadding
 import com.fanjv.netproxy.core.ui.component.groupedCardItems
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.LiquidGlassSegmentedTabRow
 import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import com.fanjv.netproxy.feature.logs.data.ConnectionRouteKind
 import com.fanjv.netproxy.feature.logs.data.LogItem
@@ -87,8 +90,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.glass.GlassTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -198,6 +199,7 @@ fun LogsScreen(
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
 
     val canChangeView = !isConnectionsTab && !content.loading && (logs.isNotEmpty() || content.error.isEmpty())
     val canScroll = if (isConnectionsTab) filteredConnections.isNotEmpty() else logs.isNotEmpty()
@@ -302,7 +304,7 @@ fun LogsScreen(
         Scaffold(
             snackbarHost = { AppSnackbarHost(snackbarHostState) },
             topBar = {
-                BlurredBar(backdrop) {
+                BlurredBar(backdrop, liquidBackdrop) {
                     TopAppBar(
                         title = stringResource(Res.string.logs),
                         navigationIcon = {
@@ -321,15 +323,11 @@ fun LogsScreen(
                                     .padding(bottom = 6.dp)
                                     .deferredTopPadding(dynamicTopPadding)
                             ) {
-                                GlassTabRow(
+                                LiquidGlassSegmentedTabRow(
                                     tabs = tabs,
                                     selectedIndex = selectedTabIndex,
                                     onSelect = { selectedTabIndex = it },
-                                    backdrop = null,
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = GlassTabRowDefaults.primaryColors().copy(
-                                        selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                    ),
                                 )
                             }
                         }
@@ -342,7 +340,8 @@ fun LogsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .captureLiquidGlassBackdrop(liquidBackdrop)
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                     .scrollEndHaptic()
                     .appBarOverscroll(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),

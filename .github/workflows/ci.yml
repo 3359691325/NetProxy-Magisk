@@ -96,6 +96,7 @@ jobs:
     needs: [changes, build]
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.repository == 'Fanju6/NetProxy-Magisk' || vars.ENABLE_PAGES == 'true') &&
       needs.changes.outputs.pages == 'true' &&
       (needs.build.result == 'success' || needs.changes.outputs.module == 'false') }}
     permissions:
@@ -180,7 +181,7 @@ jobs:
           sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file" "$WINDOWS_NAME" "$LINUX_NAME"
 
       - name: Telegram 构建成功通知
-        if: success()
+        if: ${{ success() && secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' }}
         continue-on-error: true
         uses: cbrgm/telegram-github-action@v1
         with:
@@ -207,6 +208,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: 失败通知
+        if: ${{ secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' }}
         uses: cbrgm/telegram-github-action@v1
         with:
           token: ${{ secrets.TG_BOT_TOKEN }}

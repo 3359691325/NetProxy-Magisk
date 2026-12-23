@@ -10,6 +10,7 @@ import com.fanjv.netproxy.feature.proxy.data.PolicyDelays
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyMember
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
+import com.fanjv.netproxy.feature.proxy.data.PolicyRegexConflict
 import com.fanjv.netproxy.feature.proxy.data.PolicySnapshot
 import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.feature.proxy.data.withRuntime
@@ -34,9 +35,7 @@ data class PolicyData(
 ) {
     val snapshot: PolicySnapshot? by lazy {
         configured?.withRuntime(runtime.takeUnless { runtimeUnavailable }) { tag, member ->
-            if (runtimeConfirmed && delays.coreIdentity == runtime?.coreIdentity) {
-                delays.groups[tag]?.get(member.tag) ?: 0
-            } else 0
+            delays.groups[tag]?.get(member.tag) ?: 0
         }
     }
 }
@@ -50,6 +49,8 @@ data class PolicyState(
     val noticeId: Long = 0,
     val noticeIsError: Boolean = false,
     val manualTests: Map<String, ManualPolicyTest> = emptyMap(),
+    val nodeLatency: Map<String, String> = emptyMap(),
+    val nodeLatencyIdentity: Long = 0,
 ) {
     val loading: Boolean get() = refreshing || (data.configured == null && !stale)
     val live: Boolean get() = !stale && data.runtimeConfirmed && snapshot?.live == true
@@ -180,7 +181,9 @@ class PolicyViewModel(
         val tests = current.manualTests.filterValues { snapshot.live && it.coreIdentity == snapshot.coreIdentity }
             .toMutableMap()
         if (snapshot.live && snapshot.coreIdentity > 0) {
-            if (delays.coreIdentity != snapshot.coreIdentity) delays = PolicyDelays(snapshot.coreIdentity)
+            if (delays.coreIdentity != snapshot.coreIdentity) {
+                delays = delays.copy(coreIdentity = snapshot.coreIdentity)
+            }
             if (newTest != null) {
                 tests[newTest.first] = newTest.second
                 delays = delays.copy(groups = delays.groups - newTest.first)
@@ -221,6 +224,67 @@ class PolicyViewModel(
     fun delay(group: String) = operate(group, testDelay = true) { identity ->
         repository.delay(identity, group)
         null
+    }
+
+    fun testNode(member: PolicyMember) {
+        val state = mutable.value
+        val identity = state.snapshot?.coreIdentity ?: return
+        if (!visible || !state.live || !member.runtimeAvailable || state.operating ||
+            (state.nodeLatencyIdentity == identity && state.nodeLatency[member.tag] == "testing...")
+        ) return
+        mutable.update {
+            val previous = it.nodeLatency.takeIf { _ -> it.nodeLatencyIdentity == identity }.orEmpty()
+            it.copy(nodeLatency = previous + (member.tag to "testing..."), nodeLatencyIdentity = identity)
+        }
+        viewModelScope.launch {
+            val value = try {
+                repository.testNodeLatency(identity, member).toString()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                postNotice(error.toUiText(), isError = true)
+                "failed"
+            }
+            val measuredDelay = value.toIntOrNull()?.takeIf { it > 0 }
+            mutable.update { current ->
+                var nextDelays = current.data.delays
+                if (measuredDelay != null) {
+                    val groupsToUpdate = current.snapshot?.groups.orEmpty()
+                        .filter { group -> group.items.any { it.tag == member.tag } }
+                        .map { it.tag }
+                    if (groupsToUpdate.isNotEmpty()) {
+                        val updatedGroups = nextDelays.groups.toMutableMap()
+                        for (groupTag in groupsToUpdate) {
+                            updatedGroups[groupTag] = updatedGroups[groupTag].orEmpty() + (member.tag to measuredDelay)
+                        }
+                        nextDelays = nextDelays.copy(
+                            coreIdentity = identity.takeIf { it > 0 } ?: nextDelays.coreIdentity,
+                            groups = updatedGroups,
+                        )
+                        if (nextDelays != current.data.delays) delayStore?.save(nextDelays)
+                    }
+                }
+                val nextData = current.data.copy(delays = nextDelays)
+                if (current.nodeLatencyIdentity == identity) {
+                    current.copy(
+                        data = nextData,
+                        nodeLatency = current.nodeLatency + (member.tag to value),
+                    )
+                } else {
+                    current.copy(data = nextData)
+                }
+            }
+        }
+    }
+
+    fun addNodeToGroups(member: PolicyMember, groups: Set<String>) = updateGroups {
+        try {
+            val count = repository.addToGroups(member, groups)
+            UiText.SharedResource(if (count == 0) Res.string.policy_node_already_added else Res.string.policy_node_added)
+        } catch (_: PolicyRegexConflict) {
+            postNotice(UiText.SharedResource(Res.string.policy_provider_regex_conflict), isError = true)
+            UiText.Empty
+        }
     }
 
     fun deleteGroup(tag: String, type: String) {

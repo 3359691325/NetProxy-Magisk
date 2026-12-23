@@ -1,6 +1,27 @@
 package com.fanjv.netproxy.feature.proxy.presentation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.fanjv.netproxy.core.ui.component.AppBottomSheet
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
+import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +77,8 @@ import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.deferredTopPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyMember
@@ -102,6 +125,7 @@ fun PolicyScreen(
         stringResource(Res.string.refresh_complete),
     )
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     var layout by remember { mutableIntStateOf(preferences.getInt("layout_style", 0).coerceIn(0, 1)) }
     var density by remember { mutableIntStateOf(preferences.getInt("density", preferences.getInt("columns", 2) - 1).coerceIn(0, 2)) }
     var cardSize by remember { mutableIntStateOf(preferences.getInt("item_size", 0).coerceIn(0, 2)) }
@@ -110,6 +134,8 @@ fun PolicyScreen(
     var expanded by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var showDisplay by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<PolicyGroup?>(null) }
+    var nodeActions by remember { mutableStateOf<PolicyMember?>(null) }
+    var addNode by remember { mutableStateOf<PolicyMember?>(null) }
 
     val groups = state.snapshot?.groups.orEmpty()
     val selectedIndex = groups.indexOfFirst { it.tag == selectedTag }.coerceAtLeast(0)
@@ -129,6 +155,35 @@ fun PolicyScreen(
     val subscriptionSuffix = stringResource(Res.string.policy_subscription_group_suffix)
 
     SnackbarNoticeEffect(state.noticeId, state.notice.resolve(), state.noticeIsError, snackbar, viewModel::clearNotice)
+
+    nodeActions?.let { member ->
+        AppBottomSheet(show = true, title = member.displayName, onDismissRequest = { nodeActions = null }) {
+            AppOverlayList(Modifier.navigationBarsPadding()) {
+                BasicComponent(
+                    title = stringResource(Res.string.node_test_delay),
+                    onClick = if (state.live && member.runtimeAvailable && !state.operating) ({
+                        nodeActions = null
+                        viewModel.testNode(member)
+                    }) else null,
+                )
+                AppOverlayListDivider()
+                BasicComponent(
+                    title = stringResource(Res.string.policy_node_add_to_groups),
+                    onClick = {
+                        nodeActions = null
+                        addNode = member
+                    },
+                )
+            }
+        }
+    }
+    addNode?.let { member ->
+        val targets = groups.filter { it.type in policyGroupTypes && it.tag != member.tag }.map { it.tag }
+        NodePolicyGroupPicker(targets, { addNode = null }) { tags ->
+            addNode = null
+            viewModel.addNodeToGroups(member, tags)
+        }
+    }
 
     ManagerMenu(
         entries = listOf(DropdownEntry(items = listOf(
@@ -172,7 +227,7 @@ fun PolicyScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbar, Modifier.padding(bottom = bottomPadding)) },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 TopAppBar(
                     title = stringResource(Res.string.proxies),
                     scrollBehavior = scroll,
@@ -195,7 +250,7 @@ fun PolicyScreen(
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
     ) { padding ->
         val direction = LocalLayoutDirection.current
-        Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        Box(Modifier.fillMaxSize().captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
             PullToRefresh(
                 isRefreshing = state.refreshing,
                 onRefresh = { viewModel.refresh(showProgress = true) },
@@ -241,12 +296,32 @@ fun PolicyScreen(
                     }
                     shown.forEach { group ->
                         val open = tabbed || group.tag in openTags
-                        if (!tabbed) {
+                        val selectedMemberTag = state.selectedMember(group)
+                        val selectedMemberName = group.items.firstOrNull { it.tag == selectedMemberTag }?.displayName
+                            ?: selectedMemberTag
+                        val groupCanTest = canTest && group.items.any { it.runtimeAvailable }
+                        if (tabbed) {
+                            item(key = "banner:${group.tag}", span = { GridItemSpan(maxLineSpan) }) {
+                                PolicyGroupSummaryBanner(
+                                    group = group,
+                                    selectedName = selectedMemberName,
+                                    canTest = groupCanTest,
+                                    onTest = { viewModel.delay(group.tag) },
+                                )
+                            }
+                        } else {
                             item(key = "group:${group.tag}", span = { GridItemSpan(maxLineSpan) }) {
-                                PolicyGroupHeader(group.tag, group.items.size, open) {
-                                    selectedTag = group.tag
-                                    expanded = if (open) openTags - group.tag else openTags + group.tag
-                                }
+                                PolicyGroupHeader(
+                                    group = group,
+                                    selectedName = selectedMemberName,
+                                    expanded = open,
+                                    canTest = groupCanTest,
+                                    onTest = { viewModel.delay(group.tag) },
+                                    onClick = {
+                                        selectedTag = group.tag
+                                        expanded = if (open) openTags - group.tag else openTags + group.tag
+                                    },
+                                )
                             }
                         }
                         if (open) {
@@ -267,14 +342,18 @@ fun PolicyScreen(
                             items(group.items, key = { member ->
                                 "member:${group.tag.length}:${group.tag}${member.tag}"
                             }) { member ->
+                                val memberLatency = state.nodeLatency[member.tag]
+                                    .takeIf { state.live && state.nodeLatencyIdentity == state.snapshot?.coreIdentity }
+                                    ?: member.delay.takeIf { state.live && it > 0 }?.toString()
                                 PolicyNodeCard(
                                     title = member.displayName,
                                     protocol = member.type.uppercase(),
-                                    latency = member.delay.takeIf { state.live && it > 0 }?.toString(),
+                                    latency = memberLatency,
                                     selected = state.selectedMember(group) == member.tag,
                                     enabled = state.canSelect(group, member),
                                     itemSize = cardSize,
                                     onClick = { viewModel.select(group.tag, member.tag) },
+                                    onLongClick = { nodeActions = member },
                                 )
                             }
                         }
@@ -361,26 +440,217 @@ fun PolicyScreen(
 }
 
 @Composable
-private fun PolicyGroupHeader(name: String, count: Int, expanded: Boolean, onClick: () -> Unit) {
+private fun NodePolicyGroupPicker(groups: List<String>, dismiss: () -> Unit, save: (Set<String>) -> Unit) {
+    var checked by remember { mutableStateOf(emptySet<String>()) }
+    OverlayDialog(show = true, title = stringResource(Res.string.policy_node_add_to_groups), onDismissRequest = dismiss) {
+        if (groups.isEmpty()) Text(stringResource(Res.string.policy_group_no_choices))
+        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            items(groups, key = { it }) { tag ->
+                CheckboxPreference(
+                    title = tag,
+                    checked = tag in checked,
+                    onCheckedChange = { value -> checked = if (value) checked + tag else checked - tag },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f), onClick = dismiss)
+            AppDialogButton(
+                stringResource(Res.string.common_done),
+                modifier = Modifier.weight(1f),
+                enabled = checked.isNotEmpty(),
+                onClick = { save(checked) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun policyGroupVisual(type: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (type.lowercase()) {
+    "urltest" -> Icons.Rounded.AutoMode to TelegramBadgeColors.Green
+    "selector" -> Icons.Rounded.Tune to TelegramBadgeColors.Blue
+    else -> Icons.Rounded.Hub to TelegramBadgeColors.Purple
+}
+
+@Composable
+private fun policyGroupTypeLabel(type: String): String = when (type.lowercase()) {
+    "selector" -> stringResource(Res.string.policy_type_selector)
+    "urltest" -> stringResource(Res.string.policy_type_urltest)
+    "fallback" -> stringResource(Res.string.policy_type_fallback)
+    else -> type.uppercase().ifBlank { "GROUP" }
+}
+
+@Composable
+private fun PolicyGroupSummaryBanner(
+    group: PolicyGroup,
+    selectedName: String,
+    canTest: Boolean,
+    onTest: () -> Unit,
+) {
+    val isDark = isInDarkTheme()
+    val (icon, badgeColor) = policyGroupVisual(group.type)
     AppContentCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        onClick = onClick,
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TelegramIconBadge(
+                imageVector = icon,
+                backgroundColor = badgeColor,
+                size = 38.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.padding(end = 0.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = group.tag,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeColor.copy(alpha = if (isDark) 0.22f else 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = policyGroupTypeLabel(group.type),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                val countLabel = policyGroupMemberCountLabel(group)
+                val subtitle = buildString {
+                    if (selectedName.isNotBlank()) {
+                        append(stringResource(Res.string.policy_current_selected, selectedName))
+                        append(" · ")
+                    }
+                    append(countLabel)
+                }
                 Text(
-                    text = name,
-                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = stringResource(Res.string.node_count, count),
-                    style = MiuixTheme.textStyles.body2,
-                    color = colorScheme.onSurfaceVariantActions,
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (canTest) colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.12f)
+                        else colorScheme.surfaceContainer.copy(alpha = 0.6f)
+                    )
+                    .clickable(enabled = canTest, onClick = onTest)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Speed,
+                    contentDescription = stringResource(Res.string.node_test_current_group),
+                    tint = if (canTest) colorScheme.primary else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                    modifier = Modifier.size(15.dp),
                 )
+                Text(
+                    text = stringResource(Res.string.policy_quick_test),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (canTest) colorScheme.primary else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PolicyGroupHeader(
+    group: PolicyGroup,
+    selectedName: String,
+    expanded: Boolean,
+    canTest: Boolean,
+    onTest: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val isDark = isInDarkTheme()
+    val (icon, badgeColor) = policyGroupVisual(group.type)
+    AppContentCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+        onClick = onClick,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TelegramIconBadge(
+                imageVector = icon,
+                backgroundColor = badgeColor,
+                size = 34.dp,
+                iconSize = 18.dp,
+                modifier = Modifier.padding(end = 0.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = group.tag,
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val countLabel = policyGroupMemberCountLabel(group)
+                val subtitle = buildString {
+                    if (selectedName.isNotBlank()) {
+                        append(selectedName)
+                        append(" · ")
+                    }
+                    append(countLabel)
+                }
+                Text(
+                    text = subtitle,
+                    style = MiuixTheme.textStyles.body2,
+                    color = colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (canTest) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.11f))
+                        .clickable(onClick = onTest)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Speed,
+                        contentDescription = stringResource(Res.string.node_test_current_group),
+                        modifier = Modifier.size(16.dp),
+                        tint = colorScheme.primary,
+                    )
+                }
             }
             Icon(
                 imageVector = if (expanded) MiuixIcons.Symbol.ExpandLess.toImageVector() else MiuixIcons.Symbol.ExpandMore1.toImageVector(),
@@ -403,4 +673,23 @@ fun PolicyGroup.displayMembers(sort: Int, live: Boolean): List<PolicyMember> = w
     }
     3 -> if (live) items.sortedBy { it.delay.takeIf { delay -> delay > 0 } ?: Int.MAX_VALUE } else items
     else -> items
+}
+
+private val PolicyBuiltInOrGroupTypes = setOf(
+    "direct", "block", "reject", "dns", "selector", "urltest", "fallback",
+)
+
+internal fun PolicyMember.isRealProxyNode(): Boolean =
+    type.isNotBlank() && type.lowercase() !in PolicyBuiltInOrGroupTypes
+
+@Composable
+private fun policyGroupMemberCountLabel(group: PolicyGroup): String {
+    val nodeCount = group.items.count { it.isRealProxyNode() }
+    val policyCount = group.items.size - nodeCount
+    return when {
+        nodeCount > 0 && policyCount > 0 -> stringResource(Res.string.policy_nodes_and_policies, nodeCount, policyCount)
+        nodeCount > 0 -> stringResource(Res.string.node_count, nodeCount)
+        policyCount > 0 -> stringResource(Res.string.policy_item_count, policyCount)
+        else -> stringResource(Res.string.node_count, 0)
+    }
 }

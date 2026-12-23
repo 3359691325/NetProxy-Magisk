@@ -3714,6 +3714,105 @@
           }
         }
       }
+    },
+    "/nodes/latency": {
+      "post": {
+        "tags": [
+          "策略"
+        ],
+        "operationId": "testNodeLatency",
+        "summary": "测试单个节点延迟",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "core_started_at_millis": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "node_tag": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "provider_tag": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "core_started_at_millis",
+                  "node_tag"
+                ]
+              },
+              "example": {
+                "core_started_at_millis": 1735689600000,
+                "node_tag": "default/demo",
+                "provider_tag": "default"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "测试单个节点延迟",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "node.latency"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "delay_ms": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "delay_ms"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "node.latency",
+                  "message": "节点测速完成",
+                  "data": {
+                    "delay_ms": 120
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3760,6 +3859,9 @@
           "url_test_delay": {
             "type": "integer",
             "description": "延迟（毫秒）"
+          },
+          "provider_tag": {
+            "type": "string"
           }
         },
         "required": [

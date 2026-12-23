@@ -167,14 +167,15 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 			group.ConfiguredDefault = config.Default
 		}
 		seen := make(map[string]bool)
-		add := func(tag, protocol, displayName string) {
+		add := func(tag, protocol, displayName, provider string) {
 			if !seen[tag] {
-				group.Items = append(group.Items, serviceapi.GroupItem{Tag: tag, Type: protocol, DisplayName: displayName})
+				group.Items = append(group.Items, serviceapi.GroupItem{Tag: tag, Type: protocol, DisplayName: displayName, ProviderTag: provider})
 				seen[tag] = true
 			}
 		}
 		for _, member := range config.Outbounds {
 			protocol, name := types[member], ""
+			provider := ""
 			if providerTag, nodeTag, qualified := strings.Cut(member, "/"); qualified && protocol == "" {
 				if entry := providersByName[providerTag]; entry != nil && !slices.Contains(nativeProviders, providerTag) {
 					index := nodeTypes[providerTag]
@@ -186,11 +187,11 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 						nodeTypes[providerTag] = index
 					}
 					if value, ok := index[nodeTag]; ok {
-						protocol, name = value, nodeTag
+						protocol, name, provider = value, nodeTag, providerTag
 					}
 				}
 			}
-			add(member, protocol, name)
+			add(member, protocol, name, provider)
 		}
 		references := config.Providers
 		if config.UseAll {
@@ -222,7 +223,7 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 				if (config.Include != "" && !include.MatchString(tag)) || (config.Exclude != "" && exclude.MatchString(tag)) {
 					continue
 				}
-				add(tag, node.Protocol, node.Tag)
+				add(tag, node.Protocol, node.Tag, reference)
 			}
 		}
 		result.Groups = append(result.Groups, group)

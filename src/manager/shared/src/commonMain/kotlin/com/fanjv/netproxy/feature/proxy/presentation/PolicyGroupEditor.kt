@@ -49,7 +49,10 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.resolve
+import com.fanjv.netproxy.feature.proxy.data.ProviderPolicyFilter
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import com.fanjv.netproxy.core.ui.component.AppBarButton as IconButton
@@ -99,14 +102,16 @@ fun PolicyGroupEditorScreen(
     val change = viewModel::changeGroupDraft
     val scroll = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val focus = LocalFocusManager.current
     var picker by rememberSaveable { mutableStateOf<PolicyPicker?>(null) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    var expandedProvider by rememberSaveable { mutableStateOf<String?>(null) }
     PlatformBackHandler(saving) { }
 
     Scaffold(
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(
                     title = stringResource(if (editing) Res.string.policy_edit_group else Res.string.policy_add_group),
                     scrollBehavior = scroll,
@@ -129,7 +134,8 @@ fun PolicyGroupEditorScreen(
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
     ) { padding ->
-        Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        Box(Modifier.fillMaxSize().captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().imePadding().scrollEndHaptic().overScrollVertical()
                     .nestedScroll(scroll.nestedScrollConnection).padding(horizontal = 12.dp),
@@ -217,6 +223,69 @@ fun PolicyGroupEditorScreen(
                     })
                 })
 
+                val filter = ProviderPolicyFilter.decode(draft.include, draft.providers)
+                if (!draft.useAll && draft.providers.isNotEmpty()) {
+                    groupedCardSection("provider_members", { stringResource(Res.string.policy_group_provider_nodes) }, buildList {
+                        draft.providers.forEach { provider ->
+                            val nodes = document.providerNodes[provider]
+                            val picked = filter?.members?.get(provider)
+                            val open = expandedProvider == provider
+                            val editable = filter != null && nodes != null && draft.providers.none { '/' in it }
+                            add(CardItem("provider/$provider") {
+                                BasicComponent(
+                                    title = provider,
+                                    summary = when {
+                                        nodes == null -> stringResource(Res.string.policy_provider_nodes_unavailable)
+                                        !editable -> stringResource(Res.string.policy_provider_regex_conflict)
+                                        picked == null -> stringResource(Res.string.policy_provider_entire)
+                                        else -> stringResource(Res.string.policy_group_selected_count, picked.size)
+                                    },
+                                    endActions = {
+                                        Icon(
+                                            if (open) MiuixIcons.Symbol.ExpandLess.toImageVector() else MiuixIcons.Symbol.ExpandMore1.toImageVector(),
+                                            contentDescription = null,
+                                            tint = colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = {
+                                        if (editable) expandedProvider = if (open) null else provider
+                                        else advanced = true
+                                    },
+                                )
+                            })
+                            if (open && editable && filter != null && nodes != null) {
+                                add(CardItem("provider_mode/$provider") {
+                                    SwitchPreference(
+                                        title = stringResource(Res.string.policy_provider_selected),
+                                        summary = stringResource(Res.string.policy_provider_entire),
+                                        checked = picked != null,
+                                        enabled = enabled,
+                                        onCheckedChange = { onlySelected ->
+                                            change { current ->
+                                                current.copy(include = filter.select(provider, if (onlySelected) nodes.toSet() else null)
+                                                    .encode(current.providers))
+                                            }
+                                        },
+                                    )
+                                })
+                                if (picked != null) (nodes + picked).distinct().forEach { fullLabel ->
+                                    add(CardItem("provider_node/$fullLabel") {
+                                        CheckboxPreference(
+                                            title = fullLabel.removePrefix("$provider/"),
+                                            checked = fullLabel in picked,
+                                            enabled = enabled,
+                                            onCheckedChange = { selected ->
+                                                val next = if (selected) picked + fullLabel else picked - fullLabel
+                                                change { current -> current.copy(include = filter.select(provider, next).encode(current.providers)) }
+                                            },
+                                        )
+                                    })
+                                }
+                            }
+                        }
+                    })
+                }
+
                 if (draft.type == "selector") {
                     groupedCardSection("behavior", { stringResource(Res.string.policy_group_behavior) }, listOf(CardItem("default") {
                         ArrowPreference(
@@ -260,7 +329,7 @@ fun PolicyGroupEditorScreen(
                                 onClick = { advanced = !advanced },
                             )
                         })
-                        if (advanced) {
+                        if (advanced || (draft.include.isNotEmpty() && (filter == null || draft.useAll)) || draft.exclude.isNotEmpty()) {
                             add(CardItem("include") {
                                 PolicyField(Res.string.policy_group_include, draft.include, enabled) { value ->
                                     change { it.copy(include = value) }
@@ -318,7 +387,10 @@ fun PolicyGroupEditorScreen(
                         outbounds = next,
                         defaultMember = current.defaultMember.takeUnless { it in current.outbounds && it !in next }.orEmpty(),
                     )
-                } else change { it.copy(providers = next) }
+                } else change {
+                    val currentFilter = ProviderPolicyFilter.decode(it.include, it.providers)
+                    it.copy(providers = next, include = if (next.any { tag -> '/' in tag }) it.include else currentFilter?.encode(next) ?: it.include)
+                }
                 picker = null
             },
         )

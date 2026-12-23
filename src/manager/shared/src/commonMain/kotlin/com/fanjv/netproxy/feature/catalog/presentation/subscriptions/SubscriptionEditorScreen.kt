@@ -39,6 +39,8 @@ import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -60,6 +62,7 @@ fun SubscriptionEditorScreen(
     val draft = state.draft
     val snackbarHostState = rememberAppSnackbarHostState()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val scrollBehavior = MiuixScrollBehavior()
     LaunchedEffect(id) { viewModel.load(id) }
     LaunchedEffect(state.saved) {
@@ -76,7 +79,7 @@ fun SubscriptionEditorScreen(
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 TopAppBar(
                     title = stringResource(
                         if (state.id.isBlank()) Res.string.subscription_editor_add_title
@@ -116,7 +119,8 @@ fun SubscriptionEditorScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .scrollEndHaptic()
                     .overScrollVertical()

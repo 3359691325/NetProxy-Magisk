@@ -109,9 +109,13 @@ internal expect fun platformSupportsBackdrop(): Boolean
 @Composable
 fun BlurredBar(
     backdrop: LayerBackdrop?,
+    liquidBackdrop: LiquidGlassBackdropState? = null,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalBarBackdrop provides backdrop) {
+    CompositionLocalProvider(
+        LocalBarBackdrop provides backdrop,
+        LocalBarLiquidGlassBackdrop provides liquidBackdrop,
+    ) {
         content()
     }
 }

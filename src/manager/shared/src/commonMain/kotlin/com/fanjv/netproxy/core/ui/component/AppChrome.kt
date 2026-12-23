@@ -1,6 +1,12 @@
 package com.fanjv.netproxy.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
+import com.fanjv.netproxy.feature.theme.presentation.GlassBlurStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -98,6 +104,21 @@ fun AppDropdown(
 
 @Composable
 fun AppBarButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val glassConfig = LocalGlassNavConfig.current
+    if (glassConfig.style != GlassBlurStyle.OFF) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .liquidGlassSurface(cornerRadius = 999.dp)
+                .then(if (enabled) Modifier else Modifier.semantics { disabled() })
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+        return
+    }
     // GlassIconButton 不提供 enabled，保留点击保护和无障碍禁用语义。
     GlassIconButton(
         onClick = { if (enabled) onClick() },

@@ -2,6 +2,7 @@ package com.fanjv.netproxy.feature.proxy.data
 
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
+import com.fanjv.netproxy.feature.catalog.model.CatalogNodeGroup
 import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
 import com.fanjv.netproxy.core.config.policyGroupTypes
@@ -17,6 +18,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class PolicySnapshot(
@@ -46,6 +50,7 @@ data class PolicyMember(
     @SerialName("url_test_time") val delayTime: Long = 0,
     @Transient val runtimeAvailable: Boolean = false,
     @SerialName("display_name") val name: String = "",
+    @SerialName("provider_tag") val providerTag: String = "",
 )
 
 fun PolicySnapshot.withRuntime(
@@ -85,11 +90,11 @@ class PolicyRepository(
     private val client: NetProxyApiClient,
     private val config: ConfigRepository = ConfigRepository(client),
 ) {
-    suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null)
+    suspend fun openEditor(tag: String?): PolicyGroupDocument = groupDocument(tag, null, loadNodes = true)
 
     private suspend fun catalogGroups() = client.read<List<CatalogGroupSummary>>("/catalog/groups")
 
-    private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>?): PolicyGroupDocument = coroutineScope {
+    private suspend fun groupDocument(tag: String?, resources: List<CatalogGroupSummary>?, loadNodes: Boolean = false): PolicyGroupDocument = coroutineScope {
         // 候选项只供展示；写入仍使用出站分区的 revision，由模块校验最新引用。
         val catalog = async { resources ?: catalogGroups() }
         val endpoints = async { parsePolicySection(config.read("singbox/endpoints"), "endpoints") }
@@ -98,18 +103,60 @@ class PolicyRepository(
         }
         val snapshot = config.readSnapshot("singbox/outbounds")
         val outbounds = parsePolicySection(snapshot.content, "outbounds")
+        val catalogList = catalog.await()
+        val nativeProviderList = nativeProviders.await()
         val endpointItems = endpoints.await()
+        val providerNodes = if (loadNodes && catalogList.any { it.nodeCount > 0 }) client.read<List<CatalogNodeGroup>>("/nodes")
+            .filterNot { it.group.runtimeTag in nativeProviderList }
+            .associate { item -> item.group.runtimeTag to item.nodes.map { item.group.runtimeTag + "/" + it.tag } }
+        else emptyMap()
         PolicyGroupDocument(
             outbounds, snapshot.revision, tag,
             (outbounds + endpointItems).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
-            (nativeProviders.await() + catalog.await().filter { it.nodeCount > 0 }.map { it.runtimeTag })
+            (nativeProviderList + catalogList.filter { it.nodeCount > 0 }.map { it.runtimeTag })
                 .filter(String::isNotBlank).distinct(),
+            providerNodes = providerNodes,
             endpoints = endpointItems,
         )
     }
 
     suspend fun saveGroup(document: PolicyGroupDocument, draft: PolicyGroupDraft) {
         config.apply("singbox/outbounds", document.updated(draft), document.revision)
+    }
+
+    suspend fun addToGroups(member: PolicyMember, groups: Set<String>): Int {
+        val snapshot = config.readSnapshot("singbox/outbounds")
+        val outbounds = parsePolicySection(snapshot.content, "outbounds")
+        var count = 0
+        val updated = outbounds.map { original ->
+            val draft = PolicyGroupDraft.from(original)
+            if (draft.tag !in groups) return@map original
+            require(draft.type in policyGroupTypes)
+            val next = draft.addPolicyMember(member)
+            if (next == draft) return@map original
+            count++
+            val fields = original.toMutableMap()
+            if (next.outbounds != draft.outbounds) fields["outbounds"] = JsonArray(next.outbounds.map(::JsonPrimitive))
+            if (next.providers != draft.providers) fields["providers"] = JsonArray(next.providers.map(::JsonPrimitive))
+            if (next.include != draft.include) fields["include"] = JsonPrimitive(next.include)
+            JsonObject(fields)
+        }
+        require(outbounds.count { it.text("tag") in groups } == groups.size)
+        if (count > 0) writeOutbounds(updated, snapshot.revision)
+        return count
+    }
+
+    suspend fun testNodeLatency(identity: Long, member: PolicyMember): Int {
+        val response = client.post(
+            path = "/nodes/latency",
+            body = buildJsonObject {
+                put("core_started_at_millis", identity)
+                put("node_tag", member.tag)
+                if (member.providerTag.isNotEmpty()) put("provider_tag", member.providerTag)
+            },
+            mutation = false,
+        )
+        return response.data.jsonObject.getValue("delay_ms").jsonPrimitive.int
     }
 
     suspend fun createSubscriptionGroups(suffix: String): Int {

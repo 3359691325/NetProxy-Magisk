@@ -78,6 +78,7 @@ fun InboundSettingsScreen(
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     var editing by remember { mutableStateOf<FieldEdit?>(null) }
     var showField by remember { mutableStateOf(false) }
     var showDraft by remember { mutableStateOf(false) }
@@ -117,7 +118,7 @@ fun InboundSettingsScreen(
     ) { moreButton ->
     Scaffold(
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(
                     title = stringResource(Res.string.inbound_settings),
                     scrollBehavior = scrollBehavior,
@@ -132,7 +133,8 @@ fun InboundSettingsScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        Box(Modifier.captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
             if (state.snapshot == null && !state.hasPendingChanges) {
                 ContentStatus(padding, stringResource(Res.string.inbound_read_failed), loading = state.isInitialLoading)
             } else LazyColumn(

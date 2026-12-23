@@ -85,6 +85,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import com.fanjv.netproxy.core.ui.component.StatusTag
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberCommitOnLeave
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -179,6 +181,7 @@ fun AppsScreen(
         (apps.hasPendingPolicy || apps.requiresPolicyReload)) { leave() }
     val scroll = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     val pageAlpha by rememberGlassSearchBarAlpha(searching)
     val allApps = remember(apps.allApps, apps.proxiedApps, apps.appSelectedFirst,
         apps.appReverseSort) { apps.orderedApps() }
@@ -282,7 +285,7 @@ fun AppsScreen(
             Scaffold(
                 snackbarHost = { AppSnackbarHost(snackbar) },
                 topBar = {
-                    BlurredBar(backdrop) {
+                    BlurredBar(backdrop, liquidBackdrop) {
                         TopAppBar(
                             title = stringResource(Res.string.proxy_apps),
                             modifier = Modifier.glassSearchBarTransition(searching) { pageAlpha },
@@ -304,7 +307,8 @@ fun AppsScreen(
             ) { padding ->
                 val direction = LocalLayoutDirection.current
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha }
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+                    .captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
                     if (!apps.hasLoadedApps) {
                         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.Center) {
                             InfiniteProgressIndicator()

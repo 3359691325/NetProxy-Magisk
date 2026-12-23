@@ -1,56 +1,97 @@
 package com.fanjv.netproxy.feature.kernel.presentation
 
-
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.CloudFill
-import top.yukonga.miuix.kmp.icon.symbol.Document
-import top.yukonga.miuix.kmp.symbol.toImageVector
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AltRoute
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Http
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Input
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.MiscellaneousServices
+import androidx.compose.material.icons.rounded.Output
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.AdaptiveTopAppBar
+import com.fanjv.netproxy.core.ui.component.AppContentCard
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BackIconButton
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.TopBarMenuAction
-import com.fanjv.netproxy.core.ui.component.TopBarMoreMenu
-import com.fanjv.netproxy.core.ui.component.groupedCardSection
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import com.fanjv.netproxy.core.ui.component.TelegramIconBadge
 import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
+import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
-import com.fanjv.netproxy.navigation.LocalNavigator
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.formatDate
+import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private val CoreConfigSections = setOf(
+    "log",
+    "dns",
+    "route",
+    "inbounds",
+    "outbounds",
+    "experimental",
+)
 
 /** 主配置分区、本地规则和只读运行时共用配置工作台。 */
 @Composable
@@ -64,12 +105,15 @@ fun SingBoxKernelSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
 
     LaunchedEffect(Unit) { viewModel.refreshDocuments() }
 
     val configDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Config
     }
+    val coreConfigDocuments = configDocuments.filter { it.section in CoreConfigSections }
+    val advancedConfigDocuments = configDocuments.filter { it.section !in CoreConfigSections }
     val runtimeDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Runtime
     }
@@ -110,53 +154,26 @@ fun SingBoxKernelSettingsScreen(
             }
         }
     }
+    val triggerCheckConfig: () -> Unit = {
+        viewModel.checkConfig { success ->
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(
+                    message = if (success) checkSuccess else checkFailed,
+                    withDismissAction = !success,
+                    duration = if (success) SnackbarDuration.Short else SnackbarDuration.Long,
+                )
+            }
+        }
+    }
 
-    TopBarMoreMenu(
-        actions = listOf(
-                                TopBarMenuAction(
-                                    text = stringResource(
-                                        if (state.isUpdatingRemoteRules) Res.string.singbox_updating_remote_rules
-                                        else Res.string.singbox_update_remote_rules,
-                                    ),
-                                    enabled = state.documents.isNotEmpty() && !state.isUpdatingRemoteRules,
-                                    onClick = triggerRemoteRulesUpdate,
-                                ),
-                                TopBarMenuAction(
-                                    text = stringResource(Res.string.restart_core),
-                                    enabled = state.documents.isNotEmpty(),
-                                    onClick = viewModel::restartService,
-                                ),
-                                TopBarMenuAction(
-                                    text = stringResource(Res.string.singbox_check_all),
-                                    enabled = state.documents.isNotEmpty(),
-                                    onClick = {
-                                        viewModel.checkConfig { success ->
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    message = if (success) checkSuccess else checkFailed,
-                                                    withDismissAction = !success,
-                                                    duration = if (success) {
-                                                        SnackbarDuration.Short
-                                                    } else {
-                                                        SnackbarDuration.Long
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    },
-                                ),
-        ),
-        contentDescription = stringResource(Res.string.more_actions),
-    ) { moreButton ->
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AdaptiveTopAppBar(
                     title = stringResource(Res.string.kernel_settings),
                     navigationIcon = { BackIconButton(onClick = onBack) },
                     scrollBehavior = scrollBehavior,
-                    actions = { moreButton() },
                 )
             }
         },
@@ -164,12 +181,17 @@ fun SingBoxKernelSettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                .captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
         ) {
             if (state.documents.isEmpty()) {
-                ContentStatus(innerPadding, stringResource(
-                    if (state.documentsError) Res.string.singbox_documents_load_failed else Res.string.singbox_documents_empty),
-                    loading = state.isLoadingDocuments)
+                ContentStatus(
+                    innerPadding,
+                    stringResource(
+                        if (state.documentsError) Res.string.singbox_documents_load_failed
+                        else Res.string.singbox_documents_empty,
+                    ),
+                    loading = state.isLoadingDocuments,
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -181,43 +203,30 @@ fun SingBoxKernelSettingsScreen(
                     contentPadding = innerPadding,
                     overscrollEffect = null,
                 ) {
-                    groupedCardSection(
-                        keyPrefix = "singbox_remote_rules",
-                        title = { stringResource(Res.string.singbox_update_remote_rules) },
-                        titleTopPadding = firstSectionTitleTopPadding,
-                        items = listOf(
-                            CardItem("remote_rules_update") {
-                                val summaryText = when {
-                                    state.isUpdatingRemoteRules -> stringResource(Res.string.singbox_updating_remote_rules)
-                                    !state.remoteRulesLastUpdated.isNullOrBlank() -> stringResource(
-                                        Res.string.singbox_remote_rules_last_updated,
-                                        formatDate(state.remoteRulesLastUpdated!!),
-                                    )
-                                    else -> stringResource(Res.string.singbox_update_remote_rules_summary)
-                                }
-                                ArrowPreference(
-                                    title = stringResource(Res.string.singbox_update_remote_rules),
-                                    summary = summaryText,
-                                    enabled = !state.isUpdatingRemoteRules,
-                                    startAction = {
-                                        Icon(
-                                            imageVector = MiuixIcons.Symbol.CloudFill.toImageVector(),
-                                            contentDescription = null,
-                                            modifier = Modifier.padding(end = 6.dp),
-                                            tint = colorScheme.onBackground,
-                                        )
-                                    },
-                                    onClick = triggerRemoteRulesUpdate,
-                                )
-                            }
-                        ),
-                    )
-                    if (configDocuments.isNotEmpty()) {
+                    item(key = "kernel_quick_actions") {
+                        KernelQuickActionsCard(
+                            isUpdatingRemoteRules = state.isUpdatingRemoteRules,
+                            remoteRulesLastUpdated = state.remoteRulesLastUpdated?.let(::formatDate),
+                            onCheckConfig = triggerCheckConfig,
+                            onUpdateRules = triggerRemoteRulesUpdate,
+                            onRestartCore = viewModel::restartService,
+                        )
+                    }
+                    if (coreConfigDocuments.isNotEmpty()) {
                         documentSection(
-                            keyPrefix = "singbox_config",
-                            title = { stringResource(Res.string.singbox_main_config) },
-                            documents = configDocuments,
-                            first = false,
+                            keyPrefix = "singbox_core",
+                            title = { stringResource(Res.string.singbox_section_core) },
+                            documents = coreConfigDocuments,
+                            first = true,
+                            onOpen = { navigator.push(Route.JsonEdit(it.id)) },
+                        )
+                    }
+                    if (advancedConfigDocuments.isNotEmpty()) {
+                        documentSection(
+                            keyPrefix = "singbox_advanced",
+                            title = { stringResource(Res.string.singbox_section_advanced) },
+                            documents = advancedConfigDocuments,
+                            first = coreConfigDocuments.isEmpty(),
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }
@@ -226,7 +235,7 @@ fun SingBoxKernelSettingsScreen(
                             keyPrefix = "singbox_runtime",
                             title = { stringResource(Res.string.singbox_runtime_configs) },
                             documents = runtimeDocuments,
-                            first = configDocuments.isEmpty(),
+                            first = coreConfigDocuments.isEmpty() && advancedConfigDocuments.isEmpty(),
                             onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                         )
                     }
@@ -235,6 +244,125 @@ fun SingBoxKernelSettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun KernelQuickActionsCard(
+    isUpdatingRemoteRules: Boolean,
+    remoteRulesLastUpdated: String?,
+    onCheckConfig: () -> Unit,
+    onUpdateRules: () -> Unit,
+    onRestartCore: () -> Unit,
+) {
+    AppContentCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp),
+        insideMargin = PaddingValues(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KernelActionTile(
+                icon = Icons.Rounded.Verified,
+                label = stringResource(Res.string.singbox_action_check),
+                accent = TelegramBadgeColors.Green,
+                enabled = true,
+                onClick = onCheckConfig,
+                modifier = Modifier.weight(1f),
+            )
+            KernelActionTile(
+                icon = Icons.Rounded.CloudDownload,
+                label = stringResource(
+                    if (isUpdatingRemoteRules) Res.string.singbox_action_updating
+                    else Res.string.singbox_action_update_rules,
+                ),
+                accent = TelegramBadgeColors.Blue,
+                enabled = !isUpdatingRemoteRules,
+                onClick = onUpdateRules,
+                modifier = Modifier.weight(1f),
+            )
+            KernelActionTile(
+                icon = Icons.Rounded.RestartAlt,
+                label = stringResource(Res.string.singbox_action_restart),
+                accent = TelegramBadgeColors.Orange,
+                enabled = true,
+                onClick = onRestartCore,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (!remoteRulesLastUpdated.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.singbox_remote_rules_last_updated, remoteRulesLastUpdated),
+                fontSize = 11.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun KernelActionTile(
+    icon: ImageVector,
+    label: String,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeAccent = if (enabled) accent else colorScheme.onSurfaceVariantSummary
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(activeAccent.copy(alpha = 0.11f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 11.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = activeAccent,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) colorScheme.onSurface else colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun documentBadge(document: SingBoxDocument): Pair<ImageVector, Color> = when (
+    document.section.ifEmpty { document.id }
+) {
+    "log" -> Icons.Rounded.Description to TelegramBadgeColors.Teal
+    "dns" -> Icons.Rounded.Dns to TelegramBadgeColors.Blue
+    "route" -> Icons.AutoMirrored.Rounded.AltRoute to TelegramBadgeColors.Green
+    "inbounds" -> Icons.Rounded.Input to TelegramBadgeColors.Cyan
+    "outbounds" -> Icons.Rounded.Output to TelegramBadgeColors.Indigo
+    "experimental" -> Icons.Rounded.Science to TelegramBadgeColors.Purple
+    "providers" -> Icons.Rounded.CloudQueue to TelegramBadgeColors.Blue
+    "endpoints" -> Icons.Rounded.Hub to TelegramBadgeColors.Orange
+    "ntp" -> Icons.Rounded.Schedule to TelegramBadgeColors.Teal
+    "certificate" -> Icons.Rounded.VerifiedUser to TelegramBadgeColors.Green
+    "certificate_providers" -> Icons.Rounded.Security to TelegramBadgeColors.Green
+    "network_namespaces" -> Icons.Rounded.Lan to TelegramBadgeColors.Purple
+    "http_clients" -> Icons.Rounded.Http to TelegramBadgeColors.Orange
+    "services" -> Icons.Rounded.MiscellaneousServices to TelegramBadgeColors.Pink
+    "singbox/config.json" -> Icons.Rounded.DataObject to TelegramBadgeColors.Indigo
+    else -> when (document.category) {
+        SingBoxDocumentCategory.Runtime -> Icons.Rounded.Visibility to TelegramBadgeColors.Teal
+        else -> Icons.Rounded.DataObject to TelegramBadgeColors.Blue
     }
 }
 
@@ -250,16 +378,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.documentSection(
         title = title,
         titleTopPadding = if (first) firstSectionTitleTopPadding else 20.dp,
         items = documents.map { document ->
+            val (icon, color) = documentBadge(document)
             CardItem(document.id) {
                 ArrowPreference(
                     title = documentTitle(document),
                     summary = documentSummary(document),
                     startAction = {
-                        Icon(
-                            imageVector = MiuixIcons.Symbol.Document.toImageVector(),
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp),
-                            tint = colorScheme.onBackground,
+                        TelegramIconBadge(
+                            imageVector = icon,
+                            backgroundColor = color,
                         )
                     },
                     onClick = { onOpen(document) },

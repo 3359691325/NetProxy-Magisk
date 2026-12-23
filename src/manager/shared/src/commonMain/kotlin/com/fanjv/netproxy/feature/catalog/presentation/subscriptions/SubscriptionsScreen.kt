@@ -1,6 +1,16 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
 import androidx.compose.foundation.layout.Arrangement
+import com.fanjv.netproxy.core.ui.component.TelegramBadgeColors
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +72,8 @@ import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberLiquidGlassBackdrop
+import com.fanjv.netproxy.core.ui.component.captureLiquidGlassBackdrop
 import com.fanjv.netproxy.core.ui.formatBytes
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
@@ -104,6 +116,7 @@ fun SubscriptionsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     var showAddActions by remember { mutableStateOf(false) }
     var createGroup by remember { mutableStateOf(false) }
     var addNode by remember { mutableStateOf(false) }
@@ -151,6 +164,9 @@ fun SubscriptionsScreen(
         if (nodeState.noticeId > 0) viewModel.refresh(silent = true)
     }
 
+    val subscriptionCount = state.groups.count { it.type == "subscription" }
+    val localCount = state.groups.size - subscriptionCount
+    val totalNodes = state.groups.sumOf { it.nodeCount }
     val actions = listOf(DropdownEntry(items = listOf(
         DropdownItem(text = stringResource(Res.string.resource_add), onClick = { showAddActions = true }),
         DropdownItem(text = stringResource(Res.string.local_group_create), onClick = { createGroup = true }),
@@ -161,7 +177,7 @@ fun SubscriptionsScreen(
                 AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
             },
             topBar = {
-                BlurredBar(backdrop) {
+                BlurredBar(backdrop, liquidBackdrop) {
                     TopAppBar(
                         title = stringResource(Res.string.resources),
                         scrollBehavior = scrollBehavior,
@@ -189,7 +205,7 @@ fun SubscriptionsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .captureLiquidGlassBackdrop(liquidBackdrop).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
             ) {
                 when {
                     state.groups.isEmpty() -> ContentStatus(
@@ -213,6 +229,16 @@ fun SubscriptionsScreen(
                         ),
                         overscrollEffect = null
                     ) {
+                        item(key = "resource_overview") {
+                            ResourceOverviewCard(
+                                subscriptionCount = subscriptionCount,
+                                localCount = localCount,
+                                totalNodes = totalNodes,
+                                busy = state.operation.isNotEmpty(),
+                                onUpdateAll = viewModel::updateAll,
+                                onAdd = { showAddActions = true },
+                            )
+                        }
                         items(state.groups, key = CatalogGroupSummary::id) { group ->
                             CatalogGroupCard(
                                 group = group,
@@ -505,3 +531,131 @@ private fun ResourceActionIcon(imageVector: androidx.compose.ui.graphics.vector.
 }
 
 /** 新增/编辑 URL 订阅。敏感字段只通过 root CLI 的私有契约读取。 */
+
+@Composable
+private fun ResourceOverviewCard(
+    subscriptionCount: Int,
+    localCount: Int,
+    totalNodes: Int,
+    busy: Boolean,
+    onUpdateAll: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    AppContentCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ResourceStatCell(
+                label = stringResource(Res.string.resource_stat_subscriptions),
+                value = subscriptionCount.toString(),
+                accent = TelegramBadgeColors.Blue,
+                modifier = Modifier.weight(1f),
+            )
+            ResourceStatCell(
+                label = stringResource(Res.string.resource_stat_local),
+                value = localCount.toString(),
+                accent = TelegramBadgeColors.Orange,
+                modifier = Modifier.weight(1f),
+            )
+            ResourceStatCell(
+                label = stringResource(Res.string.resource_stat_nodes),
+                value = totalNodes.toString(),
+                accent = TelegramBadgeColors.Green,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (subscriptionCount > 0) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.primary.copy(alpha = if (busy) 0.06f else 0.12f))
+                        .clickable(enabled = !busy, onClick = onUpdateAll)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = if (busy) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(Res.string.subscription_update_all),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (busy) colorScheme.onSurfaceVariantSummary else colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colorScheme.secondaryContainer)
+                    .clickable(onClick = onAdd)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.resource_add_action),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceStatCell(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = accent,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+        )
+    }
+}

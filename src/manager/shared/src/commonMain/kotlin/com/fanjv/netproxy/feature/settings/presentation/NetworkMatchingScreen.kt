@@ -47,6 +47,7 @@ fun NetworkMatchingScreen(
     val scroll = MiuixScrollBehavior()
     val listState = rememberLazyListState()
     val backdrop = rememberBlurBackdrop()
+    val liquidBackdrop = rememberLiquidGlassBackdrop()
     var editor by remember { mutableStateOf<WifiEditor?>(null) }
     var showEditor by remember { mutableStateOf(false) }
 
@@ -99,7 +100,7 @@ fun NetworkMatchingScreen(
     ManagerMenu(entries, stringResource(Res.string.more_actions)) { moreButton ->
         val layoutDirection = LocalLayoutDirection.current
         Scaffold(topBar = {
-            BlurredBar(backdrop) {
+            BlurredBar(backdrop, liquidBackdrop) {
                 AppTopAppBar(
                     title = stringResource(Res.string.network_matching),
                     scrollBehavior = scroll,
@@ -109,7 +110,8 @@ fun NetworkMatchingScreen(
                 )
             }
         }) { padding ->
-            Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+            Box(Modifier.fillMaxSize().captureLiquidGlassBackdrop(liquidBackdrop)
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().scrollEndHaptic()
