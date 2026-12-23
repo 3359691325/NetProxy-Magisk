@@ -3630,6 +3630,90 @@
           }
         }
       }
+    },
+    "/connections": {
+      "get": {
+        "tags": [
+          "诊断"
+        ],
+        "operationId": "listConnections",
+        "summary": "读取活跃连接快照",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取活跃连接快照",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": 1
+                    },
+                    "ok": {
+                      "const": true
+                    },
+                    "code": {
+                      "const": "connections.list"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "download_total": {
+                          "type": "integer"
+                        },
+                        "upload_total": {
+                          "type": "integer"
+                        },
+                        "connections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "required": [
+                        "running",
+                        "download_total",
+                        "upload_total",
+                        "connections"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "ok",
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "schema": 1,
+                  "ok": true,
+                  "code": "connections.list",
+                  "message": "实时网络连接列表",
+                  "data": {
+                    "running": true,
+                    "download_total": 0,
+                    "upload_total": 0,
+                    "connections": []
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {

@@ -37,6 +37,9 @@ open class ModuleLogRepository(private val client: NetProxyApiClient) {
         client.delete("/logs", mapOf("kind" to type.commandName))
     }
 
+    suspend fun readConnections(): ConnectionsSnapshotDto =
+        client.read("/connections")
+
     private val LogType.commandName: String
         get() = when (this) {
             LogType.SERVICE -> "service"

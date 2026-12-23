@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -66,14 +67,19 @@ import com.fanjv.netproxy.core.ui.component.groupedCardItems
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
+import com.fanjv.netproxy.feature.logs.data.ConnectionRouteKind
 import com.fanjv.netproxy.feature.logs.data.LogItem
 import com.fanjv.netproxy.feature.logs.data.LogLevel
 import com.fanjv.netproxy.feature.logs.data.LogType
+import com.fanjv.netproxy.feature.logs.data.NetworkConnectionItem
 import com.fanjv.netproxy.feature.logs.data.OutboundFlow
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -116,10 +122,21 @@ fun LogsScreen(
         }
     }
 
+    val ruleProxyLabel = stringResource(Res.string.connections_quick_rule_proxy)
+    val ruleDirectLabel = stringResource(Res.string.connections_quick_rule_direct)
+    val ruleBlockLabel = stringResource(Res.string.connections_quick_rule_block)
+    val connectionsClearedMessage = stringResource(Res.string.connections_cleared)
+
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var isCardView by remember { mutableStateOf(true) }
     var clearTarget by remember { mutableStateOf<LogType?>(null) }
+    var connectionFilter by remember { mutableStateOf(ConnectionFilter.ALL) }
+    var connectionStatusFilter by remember { mutableStateOf(ConnectionStatusFilter.ALL) }
+    var detailConnectionId by remember { mutableStateOf<String?>(null) }
+    var detailConnectionFallback by remember { mutableStateOf<NetworkConnectionItem?>(null) }
+    var quickRuleTarget by remember { mutableStateOf<NetworkConnectionItem?>(null) }
 
+    val isConnectionsTab = selectedTabIndex == 2
     val currentType = remember(selectedTabIndex) {
         when (selectedTabIndex) {
             0 -> LogType.SERVICE
@@ -127,21 +144,53 @@ fun LogsScreen(
         }
     }
 
-    LaunchedEffect(currentType) {
-        viewModel.refresh(currentType)
+    LaunchedEffect(selectedTabIndex) {
+        if (selectedTabIndex == 2) {
+            while (isActive) {
+                viewModel.refreshConnections()
+                delay(1500L)
+            }
+        } else {
+            viewModel.refresh(currentType)
+        }
     }
 
     val content = logsState[currentType]
     val logs = content.entries
-    LaunchedEffect(currentType, content.error) {
-        if (content.error.isNotEmpty() && logs.isNotEmpty()) showMessage(content.error, isError = true)
+    val connections = logsState.connections
+    val filteredConnections = remember(connections.items, connectionFilter, connectionStatusFilter) {
+        connections.items.filter { item ->
+            val routeMatches = when (connectionFilter) {
+                ConnectionFilter.ALL -> true
+                ConnectionFilter.NODE -> item.routeKind == ConnectionRouteKind.NODE
+                ConnectionFilter.DIRECT -> item.routeKind == ConnectionRouteKind.DIRECT
+                ConnectionFilter.BLOCK -> item.routeKind == ConnectionRouteKind.BLOCK
+            }
+            val statusMatches = when (connectionStatusFilter) {
+                ConnectionStatusFilter.ALL -> true
+                ConnectionStatusFilter.ACTIVE -> item.active
+                ConnectionStatusFilter.COMPLETED -> !item.active
+            }
+            routeMatches && statusMatches
+        }
+    }
+    LaunchedEffect(selectedTabIndex, content.error) {
+        if (!isConnectionsTab && content.error.isNotEmpty() && logs.isNotEmpty()) {
+            showMessage(content.error, isError = true)
+        }
+    }
+    LaunchedEffect(isConnectionsTab, connections.error) {
+        if (isConnectionsTab && connections.error.isNotEmpty() && connections.items.isNotEmpty()) {
+            showMessage(connections.error, isError = true)
+        }
     }
 
     val export = reportActions(::showMessage)
 
     val tabs = listOf(
         stringResource(Res.string.service_logs),
-        stringResource(Res.string.kernel_logs)
+        stringResource(Res.string.kernel_logs),
+        stringResource(Res.string.network_connections),
     )
 
     val scrollBehavior = MiuixScrollBehavior()
@@ -150,8 +199,8 @@ fun LogsScreen(
     }
     val backdrop = rememberBlurBackdrop()
 
-    val canChangeView = !content.loading && (logs.isNotEmpty() || content.error.isEmpty())
-    val canScroll = logs.isNotEmpty()
+    val canChangeView = !isConnectionsTab && !content.loading && (logs.isNotEmpty() || content.error.isEmpty())
+    val canScroll = if (isConnectionsTab) filteredConnections.isNotEmpty() else logs.isNotEmpty()
     val handoffDistance = with(LocalDensity.current) { 1.dp.toPx() }
     var jumpJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(currentType, isCardView) {
@@ -184,7 +233,8 @@ fun LogsScreen(
                 if (!listState.canScrollForward && !listState.canScrollBackward) return@launch
                 moveTitle(state.heightOffsetLimit)
                 // 跳到底部留白，完整显示最后一条长日志。
-                listState.animateScrollToItem(logs.size)
+                val lastIdx = if (isConnectionsTab) filteredConnections.size + 1 else logs.size
+                listState.animateScrollToItem(lastIdx)
             } else coroutineScope {
                 launch(start = CoroutineStart.UNDISPATCHED) {
                     snapshotFlow {
@@ -233,9 +283,16 @@ fun LogsScreen(
             DropdownEntry(
                 items = listOf(
                     DropdownItem(
-                        text = stringResource(Res.string.clear_logs_now),
-                        enabled = canChangeView,
-                        onClick = { clearTarget = currentType },
+                        text = stringResource(if (isConnectionsTab) Res.string.connections_clear else Res.string.clear_logs_now),
+                        enabled = if (isConnectionsTab) connections.items.isNotEmpty() else canChangeView,
+                        onClick = {
+                            if (isConnectionsTab) {
+                                viewModel.clearConnections()
+                                showMessage(connectionsClearedMessage)
+                            } else {
+                                clearTarget = currentType
+                            }
+                        },
                     ),
                 ),
             ),
@@ -297,7 +354,70 @@ fun LogsScreen(
                 ),
                 overscrollEffect = null
             ) {
-                if (logs.isEmpty()) {
+                if (isConnectionsTab) {
+                    if (!connections.running && !connections.loading) {
+                        item(key = "connections-stopped") {
+                            ContentStatus(
+                                padding = PaddingValues(0.dp),
+                                text = stringResource(Res.string.connections_service_stopped),
+                                loading = false,
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    } else if (connections.items.isEmpty() && (connections.loading || connections.error.isNotEmpty())) {
+                        item(key = "connections-status") {
+                            ContentStatus(
+                                padding = PaddingValues(0.dp),
+                                text = stringResource(
+                                    if (connections.error.isNotEmpty()) Res.string.connections_read_failed
+                                    else Res.string.connections_empty
+                                ),
+                                loading = connections.loading,
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    } else {
+                        item(key = "connections-summary") {
+                            ConnectionsSummaryCard(
+                                content = connections,
+                                filter = connectionFilter,
+                                statusFilter = connectionStatusFilter,
+                                onSelectFilter = { connectionFilter = it },
+                                onSelectStatusFilter = { connectionStatusFilter = it },
+                                onClearConnections = {
+                                    viewModel.clearConnections()
+                                    showMessage(connectionsClearedMessage)
+                                },
+                            )
+                        }
+                        if (filteredConnections.isEmpty()) {
+                            item(key = "connections-empty") {
+                                ContentStatus(
+                                    padding = PaddingValues(top = 48.dp),
+                                    text = stringResource(Res.string.connections_empty),
+                                    loading = false,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            items(filteredConnections, key = { it.id }) { item ->
+                                NetworkConnectionCard(
+                                    item = item,
+                                    onClick = {
+                                        detailConnectionId = item.id
+                                        detailConnectionFallback = item
+                                    },
+                                    onLongClick = {
+                                        quickRuleTarget = item
+                                    },
+                                )
+                            }
+                            item(key = "connections-spacer") {
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                        }
+                    }
+                } else if (logs.isEmpty()) {
                     item {
                         ContentStatus(
                             padding = PaddingValues(0.dp),
@@ -352,6 +472,52 @@ fun LogsScreen(
             )
         }
     }
+
+    val liveDetailItem = remember(detailConnectionId, connections.items) {
+        detailConnectionId?.let { id -> connections.items.firstOrNull { it.id == id } }
+    }
+    LaunchedEffect(liveDetailItem) {
+        if (liveDetailItem != null) {
+            detailConnectionFallback = liveDetailItem
+        }
+    }
+    ConnectionDetailDialog(
+        item = if (detailConnectionId != null) liveDetailItem ?: detailConnectionFallback else null,
+        isClosed = detailConnectionId != null && (liveDetailItem == null || !liveDetailItem.active),
+        onDismiss = {
+            detailConnectionId = null
+            detailConnectionFallback = null
+        },
+        onCreateRule = { targetItem ->
+            detailConnectionId = null
+            detailConnectionFallback = null
+            quickRuleTarget = targetItem
+        },
+    )
+
+    QuickRuleDialog(
+        item = quickRuleTarget,
+        saving = logsState.savingRule,
+        onDismiss = { quickRuleTarget = null },
+        onConfirm = { targetSet, field, value ->
+            val policyLabel = when (targetSet) {
+                RuleTarget.Proxy -> ruleProxyLabel
+                RuleTarget.Direct -> ruleDirectLabel
+                RuleTarget.Block -> ruleBlockLabel
+                RuleTarget.Policy -> targetSet.tag
+            }
+            viewModel.createQuickRule(targetSet, field, value) { success, alreadyExists, errorMessage ->
+                quickRuleTarget = null
+                scope.launch {
+                    when {
+                        success && alreadyExists -> showMessage(getString(Res.string.connections_quick_rule_exists, policyLabel, value))
+                        success -> showMessage(getString(Res.string.connections_quick_rule_added, policyLabel, value))
+                        else -> showMessage(getString(Res.string.connections_quick_rule_failed, errorMessage.orEmpty()), isError = true)
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

@@ -59,5 +59,5 @@ class NetProxyViewModelFactory(
     internal fun inbound(tunOnly: Boolean) = InboundViewModel(inboundRepository(tunOnly), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)
     internal fun kernel(tunOnly: Boolean) = SingBoxConfigViewModel(config, service, inboundRepository(tunOnly))
-    internal fun logs() = LogsViewModel(logs)
+    internal fun logs() = LogsViewModel(logs, configRepository = config, appPackageRepository = packages)
 }

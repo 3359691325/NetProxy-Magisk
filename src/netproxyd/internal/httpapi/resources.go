@@ -68,6 +68,7 @@ func (s *Server) registerResources() {
 	}
 	s.route("GET /api/v1/logs", resourceReadTimeout, false, s.readLogs)
 	s.route("DELETE /api/v1/logs", resourceReadTimeout, false, s.clearLogs)
+	s.route("GET /api/v1/connections", resourceReadTimeout, false, s.readConnections)
 	s.route("GET /api/v1/rules/remote", resourceReadTimeout, false, s.listRemoteRules)
 	s.route("POST /api/v1/rules/remote/update", resourceSubscriptionTimeout, true, s.updateRemoteRules)
 }
@@ -183,6 +184,14 @@ func resourceLogKind(query url.Values) (string, error) {
 		return "", invalid("日志类型应为 service 或 core")
 	}
 	return kind, nil
+}
+
+func (s *Server) readConnections(ctx context.Context, r *http.Request) (contract.Result, error) {
+	if _, err := resourceQuery(r); err != nil {
+		return contract.Result{}, err
+	}
+	data, err := host.ReadConnections(ctx, s.options)
+	return contract.Success("connections.list", "实时网络连接列表", data), err
 }
 
 func (s *Server) listRemoteRules(_ context.Context, r *http.Request) (contract.Result, error) {

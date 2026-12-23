@@ -151,6 +151,11 @@ func RequestPolicyDelay(ctx context.Context, options Options, target service.Pol
 	return service.RequestPolicyDelay(ctx, networkControlOptions(options), target)
 }
 
+func ReadConnections(ctx context.Context, options Options) (service.ConnectionsSnapshot, error) {
+	coreLogPath, _ := LogFile(options, "core")
+	return service.ReadConnections(ctx, networkControlOptions(options), paths.RuntimeConfig(options.RuntimeDir), coreLogPath)
+}
+
 func lockPolicyOperation(ctx context.Context, options Options) (func(), error) {
 	lock, err := waitLifecycleLock(ctx, options.StateFile)
 	if err != nil {
