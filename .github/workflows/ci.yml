@@ -180,8 +180,21 @@ jobs:
           printf 'subject=%s\n' "$subject" >> "$GITHUB_OUTPUT"
           sh .github/scripts/publish-nightly.sh "$MODULE_NAME" "$notes_file" "$WINDOWS_NAME" "$LINUX_NAME"
 
+      - name: 检查 Telegram 通知配置
+        id: tg_config
+        if: success()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHAT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Telegram 构建成功通知
-        if: ${{ success() && secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' }}
+        if: success() && steps.tg_config.outputs.enabled == 'true'
         continue-on-error: true
         uses: cbrgm/telegram-github-action@v1
         with:
@@ -207,8 +220,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: 检查 Telegram 通知配置
+        id: tg_config
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHAT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 失败通知
-        if: ${{ secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' }}
+        if: steps.tg_config.outputs.enabled == 'true'
+        continue-on-error: true
         uses: cbrgm/telegram-github-action@v1
         with:
           token: ${{ secrets.TG_BOT_TOKEN }}
