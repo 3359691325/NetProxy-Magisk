@@ -341,6 +341,7 @@ internal fun NetworkConnectionCard(
             ) {
                 ConnectionAppIcon(
                     iconKey = item.iconKey,
+                    packageName = item.packageName,
                     appLabel = item.appLabel,
                     size = 36.dp,
                 )
@@ -500,6 +501,7 @@ internal fun ConnectionDetailDialog(
             ) {
                 ConnectionAppIcon(
                     iconKey = item.iconKey,
+                    packageName = item.packageName,
                     appLabel = item.appLabel,
                     size = 40.dp,
                 )
@@ -674,6 +676,7 @@ internal fun QuickRuleDialog(
             ) {
                 ConnectionAppIcon(
                     iconKey = item.iconKey,
+                    packageName = item.packageName,
                     appLabel = item.appLabel,
                     size = 34.dp,
                 )
@@ -998,12 +1001,14 @@ private fun ConnectionBadge(text: String, tone: ConnectionBadgeTone) {
 @Composable
 private fun ConnectionAppIcon(
     iconKey: String,
+    packageName: String = "",
     appLabel: String,
     size: Dp = 36.dp,
 ) {
     val iconRevision = AppIconCache.revision
-    val bitmap = remember(iconKey, iconRevision) {
-        if (iconKey.isNotEmpty()) AppIconCache.cachedIcon(iconKey) else null
+    val bitmap = remember(iconKey, packageName, iconRevision) {
+        (if (iconKey.isNotEmpty()) AppIconCache.cachedIcon(iconKey) else null)
+            ?: if (packageName.isNotEmpty()) AppIconCache.cachedIcon(AppIconCache.localKey(packageName)) else null
     }
     val shape = RoundedCornerShape(10.dp)
     if (bitmap != null) {

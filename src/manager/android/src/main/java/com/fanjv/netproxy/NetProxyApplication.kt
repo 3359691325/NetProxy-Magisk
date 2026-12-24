@@ -16,7 +16,7 @@ class NetProxyApplication : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) AppIconCache.clear()
+        if (level >= TRIM_MEMORY_MODERATE) AppIconCache.clear()
     }
 
     override fun onLowMemory() {

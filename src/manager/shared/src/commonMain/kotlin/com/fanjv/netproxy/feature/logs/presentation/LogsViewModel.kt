@@ -8,6 +8,7 @@ import com.fanjv.netproxy.feature.apps.data.AndroidApp
 import com.fanjv.netproxy.feature.apps.data.AndroidUserApps
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
+import com.fanjv.netproxy.feature.apps.data.LocalAppResolver
 import com.fanjv.netproxy.feature.logs.data.ConnectionFormatters
 import com.fanjv.netproxy.feature.logs.data.ConnectionItemDto
 import com.fanjv.netproxy.feature.logs.data.IpGeoCache
@@ -50,6 +51,7 @@ class LogsViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val configRepository: ConfigRepository? = null,
     private val appPackageRepository: AppPackageRepository? = null,
+    private val localAppResolver: LocalAppResolver? = null,
     private val clockMs: () -> Long = ::currentEpochMillis,
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(LogsUiState())
@@ -71,9 +73,11 @@ class LogsViewModel(
     private var appByUid: Map<Int, AndroidApp> = emptyMap()
     private var appByAppId: Map<Int, AndroidApp> = emptyMap()
     private var appsLoadJob: Job? = null
+    private var localResolveJob: Job? = null
     private var freshAppsLoaded: Boolean = false
 
     init {
+        seedCachedApps()
         preloadApps()
     }
 
@@ -299,19 +303,6 @@ class LogsViewModel(
                 null
             }
 
-            val iconKeys = items.mapNotNull { it.iconKey.takeIf(String::isNotEmpty) }
-            if (iconKeys.isNotEmpty() && appPackageRepository != null) {
-                viewModelScope.launch {
-                    AppIconCache.loadMissing(iconKeys, appPackageRepository)
-                }
-            }
-            val destIps = items.mapNotNull { it.destinationIp.takeIf(String::isNotEmpty) }
-            if (destIps.isNotEmpty()) {
-                viewModelScope.launch {
-                    IpGeoCache.loadMissing(destIps)
-                }
-            }
-
             _state.update {
                 it.copy(
                     connections = ConnectionsContent(
@@ -326,6 +317,15 @@ class LogsViewModel(
                     )
                 )
             }
+
+            scheduleLocalResolution(items)
+            scheduleRemoteIcons(items)
+            val destIps = items.mapNotNull { it.destinationIp.takeIf(String::isNotEmpty) }
+            if (destIps.isNotEmpty()) {
+                viewModelScope.launch {
+                    IpGeoCache.loadMissing(destIps)
+                }
+            }
         }.onFailure { error ->
             if (error is CancellationException) throw error
             _state.update {
@@ -336,6 +336,46 @@ class LogsViewModel(
                     )
                 )
             }
+        }
+    }
+
+    private fun scheduleLocalResolution(items: List<NetworkConnectionItem>) {
+        val resolver = localAppResolver ?: return
+        val pending = ArrayList<Pair<String, Int>>()
+        for (item in items) {
+            val hasIcon = item.iconKey.isNotEmpty() && AppIconCache.cachedIcon(item.iconKey) != null
+            val hasLocalFallback = item.packageName.isNotEmpty() &&
+                AppIconCache.cachedIcon(AppIconCache.localKey(item.packageName)) != null
+            val needsLabel = item.iconKey.isEmpty() || item.appLabel == item.packageName
+            if ((needsLabel || (!hasIcon && !hasLocalFallback)) && (item.packageName.isNotEmpty() || item.uid > 0)) {
+                pending.add(item.packageName to item.uid)
+            }
+        }
+        if (pending.isEmpty()) return
+        if (localResolveJob?.isActive == true) return
+        localResolveJob = viewModelScope.launch {
+            runCatching {
+                if (resolver.resolveBatch(pending)) {
+                    currentCoroutineContext().ensureActive()
+                    enrichDisplayedConnections(appPackageRepository)
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+            }
+        }
+    }
+
+    private fun scheduleRemoteIcons(items: List<NetworkConnectionItem>) {
+        val repo = appPackageRepository ?: return
+        val missing = items.mapNotNull { item ->
+            val key = item.iconKey
+            if (key.isEmpty() || key.startsWith(AppIconCache.LOCAL_ICON_PREFIX)) null
+            else if (AppIconCache.cachedIcon(key) != null) null
+            else key
+        }
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            AppIconCache.loadMissing(missing, repo)
         }
     }
 
@@ -468,6 +508,25 @@ class LogsViewModel(
         return Triple(byPkg, byUid, byAppId)
     }
 
+    private fun seedCachedApps() {
+        val repo = appPackageRepository ?: return
+        viewModelScope.launch {
+            runCatching {
+                val cached = withContext(Dispatchers.Default) { repo.cachedSnapshot() } ?: return@runCatching
+                val maps = withContext(Dispatchers.Default) { indexApps(cached.users) }
+                currentCoroutineContext().ensureActive()
+                if (!freshAppsLoaded && maps.first.isNotEmpty()) {
+                    appByPackage = maps.first
+                    appByUid = maps.second
+                    appByAppId = maps.third
+                    enrichDisplayedConnections(repo)
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+            }
+        }
+    }
+
     private fun preloadApps() {
         val repo = appPackageRepository ?: return
         if (freshAppsLoaded) return
@@ -490,30 +549,35 @@ class LogsViewModel(
         }
     }
 
-    private fun enrichDisplayedConnections(repo: AppPackageRepository) {
-        val currentItems = _state.value.connections.items
-        if (currentItems.isEmpty()) return
-        val iconKeys = ArrayList<String>()
-        val updatedItems = currentItems.map { item ->
-            val resolved = resolveAppInfo(item.packageName, item.appLabel, item.uid, appByPackage, appByUid, appByAppId)
-            if (resolved.third.isNotEmpty()) {
-                iconKeys.add(resolved.third)
-            }
-            if (resolved.first != item.appLabel || resolved.second != item.packageName || resolved.third != item.iconKey) {
-                item.copy(
-                    appLabel = resolved.first,
-                    packageName = resolved.second,
-                    iconKey = resolved.third,
-                )
-            } else {
-                item
+    private fun enrichItem(item: NetworkConnectionItem): NetworkConnectionItem {
+        val resolved = resolveAppInfo(item.packageName, item.appLabel, item.uid, appByPackage, appByUid, appByAppId)
+        return if (resolved.first != item.appLabel || resolved.second != item.packageName || resolved.third != item.iconKey) {
+            item.copy(
+                appLabel = resolved.first,
+                packageName = resolved.second,
+                iconKey = resolved.third,
+            )
+        } else {
+            item
+        }
+    }
+
+    private fun enrichDisplayedConnections(repo: AppPackageRepository?) {
+        if (previousActiveItems.isNotEmpty()) {
+            previousActiveItems = previousActiveItems.mapValues { (_, item) -> enrichItem(item) }
+        }
+        if (completedHistory.isNotEmpty()) {
+            val entries = completedHistory.entries.toList()
+            for ((key, item) in entries) {
+                completedHistory[key] = enrichItem(item)
             }
         }
+        val currentItems = _state.value.connections.items
+        if (currentItems.isEmpty()) return
+        val updatedItems = currentItems.map(::enrichItem)
         _state.update { it.copy(connections = it.connections.copy(items = updatedItems)) }
-        if (iconKeys.isNotEmpty()) {
-            viewModelScope.launch {
-                AppIconCache.loadMissing(iconKeys, repo)
-            }
+        if (repo != null) {
+            scheduleRemoteIcons(updatedItems)
         }
     }
 
@@ -533,6 +597,10 @@ class LogsViewModel(
         if (app != null) {
             val label = app.label.ifBlank { app.packageName }
             return Triple(label, app.packageName, app.iconKey)
+        }
+        val local = localAppResolver?.resolveCached(candidatePkg, uid)
+        if (local != null) {
+            return Triple(local.label, local.packageName, local.iconKey)
         }
         if (candidatePkg.isNotEmpty()) {
             return Triple(candidatePkg, candidatePkg, "")

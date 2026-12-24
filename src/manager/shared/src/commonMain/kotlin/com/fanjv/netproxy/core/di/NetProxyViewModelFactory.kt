@@ -6,6 +6,8 @@ import com.fanjv.netproxy.core.config.ConfigurationWrites
 import com.fanjv.netproxy.core.module.ServiceRepository
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.apps.data.AppPolicyRepository
+import com.fanjv.netproxy.feature.apps.data.AppSnapshotDiskCache
+import com.fanjv.netproxy.feature.apps.data.LocalAppResolver
 import com.fanjv.netproxy.feature.apps.presentation.AppsViewModel
 import com.fanjv.netproxy.feature.catalog.data.NodeRepository
 import com.fanjv.netproxy.feature.catalog.data.SubscriptionRepository
@@ -35,6 +37,8 @@ class NetProxyViewModelFactory(
     scope: CoroutineScope,
     private val delays: PolicyDelayStore? = null,
     internal val logs: ModuleLogRepository = ModuleLogRepository(api),
+    appSnapshotDiskCache: AppSnapshotDiskCache? = null,
+    private val localAppResolver: LocalAppResolver? = null,
 ) {
     private val failures = Channel<Exception>(Channel.CONFLATED)
     internal val saveFailures = failures.receiveAsFlow()
@@ -44,7 +48,7 @@ class NetProxyViewModelFactory(
     private val nodes = NodeRepository(api)
     private val subscriptions = SubscriptionRepository(api)
     private val policy = PolicyRepository(api, config)
-    private val packages = AppPackageRepository(api)
+    private val packages = AppPackageRepository(api, diskCache = appSnapshotDiskCache)
 
     internal fun dashboard() = CatalogDashboardViewModel(service)
     internal fun nodes() = CatalogNodesViewModel(nodes)
@@ -59,5 +63,10 @@ class NetProxyViewModelFactory(
     internal fun inbound(tunOnly: Boolean) = InboundViewModel(inboundRepository(tunOnly), writes = writes)
     internal fun rules() = RoutingRulesViewModel(config, packages)
     internal fun kernel(tunOnly: Boolean) = SingBoxConfigViewModel(config, service, inboundRepository(tunOnly))
-    internal fun logs() = LogsViewModel(logs, configRepository = config, appPackageRepository = packages)
+    internal fun logs() = LogsViewModel(
+        repository = logs,
+        configRepository = config,
+        appPackageRepository = packages,
+        localAppResolver = localAppResolver,
+    )
 }

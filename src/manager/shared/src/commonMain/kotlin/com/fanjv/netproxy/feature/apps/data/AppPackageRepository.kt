@@ -3,8 +3,10 @@ package com.fanjv.netproxy.feature.apps.data
 import com.fanjv.netproxy.core.api.NetProxyApiClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class AndroidApp(
@@ -23,13 +25,30 @@ data class AndroidUserApps(val id: Int, val name: String, val revision: String, 
 @Serializable
 data class AndroidAppsSnapshot(val users: List<AndroidUserApps>)
 
-class AppPackageRepository(private val client: NetProxyApiClient) {
+/** 可选的本地持久化应用清单缓存（用于冷启动秒开连接页，后台仍会刷新最新清单）。 */
+interface AppSnapshotDiskCache {
+    fun read(): String?
+    fun write(json: String)
+}
+
+class AppPackageRepository(
+    private val client: NetProxyApiClient,
+    private val diskCache: AppSnapshotDiskCache? = null,
+) {
     private val mutex = Mutex()
+    private val cacheJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private class Generation {
         val query = Mutex()
         var snapshot: AndroidAppsSnapshot? = null
     }
     private var generation = Generation()
+
+    fun cachedSnapshot(): AndroidAppsSnapshot? {
+        generation.snapshot?.let { return it }
+        val raw = runCatching { diskCache?.read() }.getOrNull() ?: return null
+        if (raw.isBlank()) return null
+        return runCatching { cacheJson.decodeFromString<AndroidAppsSnapshot>(raw) }.getOrNull()
+    }
 
     suspend fun classify(): Map<String, Boolean> {
         val result = client.read<AndroidAppsSnapshot>("/android/apps", mapOf("smart" to "true"))
@@ -47,6 +66,9 @@ class AppPackageRepository(private val client: NetProxyApiClient) {
             val result = client.read<AndroidAppsSnapshot>("/android/apps")
             // 旧请求只填充旧代的快照，不得覆盖失效后创建的新缓存。
             current.snapshot = result
+            if (diskCache != null && result.users.isNotEmpty()) {
+                runCatching { diskCache.write(cacheJson.encodeToString(result)) }
+            }
             result
         }
     }
