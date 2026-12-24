@@ -7,6 +7,7 @@ import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
 import com.fanjv.netproxy.feature.apps.data.AppPackageRepository
 import com.fanjv.netproxy.feature.apps.data.AppPolicyRepository
+import com.fanjv.netproxy.feature.apps.data.LocalAppResolver
 import com.fanjv.netproxy.feature.apps.model.AppProxyConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,6 +35,7 @@ class AppsViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val modelDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val writes: ConfigurationWrites = ConfigurationWrites(scope),
+    private val localAppResolver: LocalAppResolver? = null,
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(AppsUiState())
     val state: StateFlow<AppsUiState> = _state.asStateFlow()
@@ -46,6 +48,7 @@ class AppsViewModel(
     private var draftConfig: AppProxyConfig? = null
     private var requestedConfig: AppProxyConfig? = null
     private val policyMutationMutex = Mutex()
+    private var appsById: Map<String, AppInfoModel> = emptyMap()
     private var loaded = false
 
     fun load(force: Boolean = false) {
@@ -75,9 +78,18 @@ class AppsViewModel(
                             result
                         }
                     }
-                    val snapshot = async { packageCatalog.snapshot() }
+                    val snapshotDeferred = async { packageCatalog.snapshot() }
+                    val seedJob = if (!force && _state.value.masterAppList.isEmpty()) {
+                        launch {
+                            seedInitialApps(revision)
+                        }
+                    } else {
+                        null
+                    }
                     config.await()
-                    snapshot.await()
+                    val fresh = snapshotDeferred.await()
+                    seedJob?.cancel()
+                    fresh
                 }
                 val master = withContext(Dispatchers.Default) {
                     snapshot.users.flatMap { user ->
@@ -90,6 +102,7 @@ class AppsViewModel(
                 currentCoroutineContext().ensureActive()
                 if (revision != loadRevision) return@launch
                 loaded = true
+                appsById = master.associateBy(AppInfoModel::id)
                 _state.update {
                     it.copy(
                         masterAppList = master,
@@ -112,6 +125,36 @@ class AppsViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun seedInitialApps(revision: Long) {
+        val cached = withContext(Dispatchers.Default) { packageCatalog.cachedSnapshot() }
+        val seedMaster = if (cached != null && cached.users.any { it.apps.isNotEmpty() }) {
+            withContext(Dispatchers.Default) {
+                cached.users.flatMap { user ->
+                    user.apps.map { app ->
+                        currentCoroutineContext().ensureActive()
+                        AppInfoModel(app.packageName, app.label, user.id.toString(), app.system, app.iconKey)
+                    }
+                }
+            }
+        } else {
+            val localApps = localAppResolver?.listInstalledApps().orEmpty()
+            if (localApps.isEmpty()) return
+            localApps.map { app ->
+                AppInfoModel(app.packageName, app.label, "0", app.system, app.iconKey)
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        if (revision != loadRevision || loaded || seedMaster.isEmpty()) return
+        appsById = seedMaster.associateBy(AppInfoModel::id)
+        _state.update {
+            it.copy(
+                masterAppList = seedMaster,
+                hasLoadedApps = true,
+            )
+        }
+        applyFilterAndSort()
     }
 
     fun setProxySettings(enabled: Boolean, mode: String? = null) {
@@ -225,8 +268,40 @@ class AppsViewModel(
     }
 
     suspend fun loadIcons(references: List<String>) {
-        val ids = references.toSet()
-        AppIconCache.loadMissing(_state.value.masterAppList.filter { it.id in ids }.map { it.iconKey }, packageCatalog)
+        if (references.isEmpty()) return
+        val index = appsById
+        val localRequests = ArrayList<Pair<String, Int>>()
+        val remoteKeys = ArrayList<String>()
+        for (id in references) {
+            val app = index[id] ?: continue
+            val key = app.iconKey
+            val hasPrimary = key.isNotEmpty() && AppIconCache.cachedIcon(key) != null
+            val localKey = if (app.userId == "0") AppIconCache.localKey(app.packageName) else ""
+            val hasLocal = localKey.isNotEmpty() && AppIconCache.cachedIcon(localKey) != null
+            if (hasPrimary || hasLocal) continue
+            if (localAppResolver != null && app.userId == "0" && app.packageName.isNotEmpty()) {
+                localRequests.add(app.packageName to 0)
+            } else if (key.isNotEmpty() && !key.startsWith(AppIconCache.LOCAL_ICON_PREFIX)) {
+                remoteKeys.add(key)
+            }
+        }
+        if (localRequests.isNotEmpty() && localAppResolver != null) {
+            localAppResolver.resolveBatch(localRequests)
+            // 若部分本地包无法由当前用户 PackageManager 读取，回退到后端图标缓存。
+            for (id in references) {
+                val app = index[id] ?: continue
+                if (app.userId != "0") continue
+                val key = app.iconKey
+                if (key.isEmpty() || key.startsWith(AppIconCache.LOCAL_ICON_PREFIX)) continue
+                val localKey = AppIconCache.localKey(app.packageName)
+                if (AppIconCache.cachedIcon(key) == null && AppIconCache.cachedIcon(localKey) == null) {
+                    remoteKeys.add(key)
+                }
+            }
+        }
+        if (remoteKeys.isNotEmpty()) {
+            AppIconCache.loadMissing(remoteKeys, packageCatalog)
+        }
     }
 
     private fun activeItems(

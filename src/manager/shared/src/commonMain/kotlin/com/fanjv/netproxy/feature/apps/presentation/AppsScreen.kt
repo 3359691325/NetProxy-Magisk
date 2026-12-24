@@ -115,12 +115,13 @@ fun AppIcon(
     enabled: Boolean = true,
 ) {
     val iconRevision = AppIconCache.revision
-    var icon by remember(app.id) {
-        mutableStateOf(AppIconCache.cachedIcon(app.iconKey))
-    }
-
-    LaunchedEffect(app.iconKey, iconRevision) {
-        AppIconCache.cachedIcon(app.iconKey)?.let { icon = it }
+    val icon = remember(app.iconKey, app.packageName, app.userId, iconRevision) {
+        (if (app.iconKey.isNotEmpty()) AppIconCache.cachedIcon(app.iconKey) else null)
+            ?: if (app.userId == "0" && app.packageName.isNotEmpty()) {
+                AppIconCache.cachedIcon(AppIconCache.localKey(app.packageName))
+            } else {
+                null
+            }
     }
 
     Box(
@@ -160,11 +161,35 @@ fun AppsScreen(
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val allApps = remember(apps.allApps, apps.proxiedApps, apps.appSelectedFirst,
+        apps.appReverseSort) { apps.orderedApps() }
+    val results = remember(apps.searchResults, apps.proxiedApps, apps.appSelectedFirst,
+        apps.appReverseSort) { apps.orderedApps(apps.searchResults) }
     for (currentList in listOf(listState, searchListState)) {
-        LaunchedEffect(currentList, apps.masterAppList, lifecycle) {
+        val orderedList = if (currentList === listState) allApps else results
+        LaunchedEffect(currentList, orderedList, lifecycle) {
             snapshotFlow {
                 val active = (currentList === listState) != searching
-                (if (active) currentList.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } else emptyList()) to AppIconCache.generation
+                val visible = if (active) {
+                    currentList.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+                } else {
+                    emptyList()
+                }
+                val prefetched = if (visible.isEmpty() || orderedList.isEmpty()) {
+                    visible
+                } else {
+                    val lastIdx = orderedList.indexOfFirst { it.id == visible.last() }
+                    if (lastIdx >= 0) {
+                        val end = (lastIdx + 13).coerceAtMost(orderedList.size)
+                        buildList(visible.size + (end - lastIdx)) {
+                            addAll(visible)
+                            for (i in (lastIdx + 1) until end) add(orderedList[i].id)
+                        }
+                    } else {
+                        visible
+                    }
+                }
+                prefetched to AppIconCache.generation
             }.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
                 .distinctUntilChanged().collectLatest { (visible, _) ->
                     try { viewModel.loadIcons(visible) }
@@ -183,10 +208,6 @@ fun AppsScreen(
     val backdrop = rememberBlurBackdrop()
     val liquidBackdrop = rememberLiquidGlassBackdrop()
     val pageAlpha by rememberGlassSearchBarAlpha(searching)
-    val allApps = remember(apps.allApps, apps.proxiedApps, apps.appSelectedFirst,
-        apps.appReverseSort) { apps.orderedApps() }
-    val results = remember(apps.searchResults, apps.proxiedApps, apps.appSelectedFirst,
-        apps.appReverseSort) { apps.orderedApps(apps.searchResults) }
     val platform = platformUiActions()
     val snackbar = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()

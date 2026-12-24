@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.util.concurrent.ConcurrentHashMap
@@ -22,7 +23,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Android 端直接基于 PackageManager 的按需快速解析器：
- * 仅查询连接页当前出现的少量包名/UID，毫秒级补全应用名称与图标，无需等待后端全量扫描所有应用。
+ * 连接页仅按需查询当前出现的少量包名/UID，应用代理页首屏也可直接枚举本地应用并按可见区加载图标，
+ * 无需等待后端全量扫描与 PNG 压缩完成。
  */
 internal class AndroidLocalAppResolver(context: Context) : LocalAppResolver {
     private val packageManager: PackageManager = context.applicationContext.packageManager
@@ -40,6 +42,38 @@ internal class AndroidLocalAppResolver(context: Context) : LocalAppResolver {
             byUid[uid]?.let { return it }
         }
         return null
+    }
+
+    override suspend fun listInstalledApps(): List<AndroidApp> = withContext(Dispatchers.IO) {
+        runCatching {
+            val installed = packageManager.getInstalledPackages(0)
+            installed.mapNotNull { pkgInfo ->
+                val info = pkgInfo.applicationInfo ?: return@mapNotNull null
+                val pkg = info.packageName
+                val label = runCatching {
+                    packageManager.getApplicationLabel(info).toString().trim()
+                }.getOrNull().orEmpty().ifBlank { pkg }
+                val iconKey = AppIconCache.localKey(pkg)
+                val entry = LocalAppInfo(packageName = pkg, label = label, iconKey = iconKey)
+                byPackage.putIfAbsent(pkg, entry)
+                if (info.uid > 0) byUid.putIfAbsent(info.uid, entry)
+                val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pkgInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pkgInfo.versionCode.toLong()
+                }
+                AndroidApp(
+                    packageName = pkg,
+                    label = label,
+                    uid = info.uid,
+                    system = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    versionCode = versionCode,
+                    lastUpdateTime = pkgInfo.lastUpdateTime,
+                    iconKey = iconKey,
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun resolveBatch(requests: Collection<Pair<String, Int>>): Boolean {

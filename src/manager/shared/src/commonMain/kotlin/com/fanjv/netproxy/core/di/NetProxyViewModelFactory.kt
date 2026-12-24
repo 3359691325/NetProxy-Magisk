@@ -57,7 +57,12 @@ class NetProxyViewModelFactory(
     internal fun subscriptions() = SubscriptionsViewModel(subscriptions)
     internal fun details() = SubscriptionDetailsViewModel(subscriptions, nodes)
     internal fun subscriptionEditor() = SubscriptionEditorViewModel(subscriptions)
-    internal fun apps() = AppsViewModel(AppPolicyRepository(config), packages, writes = writes)
+    internal fun apps() = AppsViewModel(
+        AppPolicyRepository(config),
+        packages,
+        writes = writes,
+        localAppResolver = localAppResolver,
+    )
     internal fun settings() = SettingsViewModel(config, writes = writes)
     private fun inboundRepository(tunOnly: Boolean) = InboundRepository(config, service, tunOnly)
     internal fun inbound(tunOnly: Boolean) = InboundViewModel(inboundRepository(tunOnly), writes = writes)
