@@ -66,8 +66,9 @@ class AppPackageRepository(
             val result = client.read<AndroidAppsSnapshot>("/android/apps")
             // 旧请求只填充旧代的快照，不得覆盖失效后创建的新缓存。
             current.snapshot = result
-            if (diskCache != null && result.users.isNotEmpty()) {
-                runCatching { diskCache.write(cacheJson.encodeToString(result)) }
+            val cache = diskCache
+            if (cache != null && result.users.isNotEmpty()) {
+                runCatching { cache.write(cacheJson.encodeToString(result)) }
             }
             result
         }

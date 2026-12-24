@@ -285,8 +285,9 @@ class AppsViewModel(
                 remoteKeys.add(key)
             }
         }
-        if (localRequests.isNotEmpty() && localAppResolver != null) {
-            localAppResolver.resolveBatch(localRequests)
+        val resolver = localAppResolver
+        if (localRequests.isNotEmpty() && resolver != null) {
+            resolver.resolveBatch(localRequests)
             // 若部分本地包无法由当前用户 PackageManager 读取，回退到后端图标缓存。
             for (id in references) {
                 val app = index[id] ?: continue

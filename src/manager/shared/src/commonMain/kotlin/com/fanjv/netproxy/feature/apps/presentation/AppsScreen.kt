@@ -132,7 +132,7 @@ fun AppIcon(
     ) {
         if (icon != null) {
             androidx.compose.foundation.Image(
-                bitmap = icon!!,
+                bitmap = icon,
                 contentDescription = null,
                 modifier = Modifier.requiredSize(40.dp),
                 colorFilter = if (enabled) null else remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) },
