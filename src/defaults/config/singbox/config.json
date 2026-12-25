@@ -349,7 +349,7 @@
       },
       {
         "action": "resolve",
-        "match_only": true
+        "route_only": true
       },
       {
         "ip_is_private": true,
