@@ -13,5 +13,8 @@ data class SingBoxConfigUiState(
     val isLoadingDocument: Boolean = false,
     val documentLoadError: Boolean = false,
     val isUpdatingRemoteRules: Boolean = false,
-    val remoteRulesLastUpdated: String? = null
+    val remoteRulesLastUpdated: String? = null,
+    val ipv4OnlyDns: Boolean = false,
+    val hasLoadedDnsStrategy: Boolean = false,
+    val isUpdatingDnsStrategy: Boolean = false,
 )

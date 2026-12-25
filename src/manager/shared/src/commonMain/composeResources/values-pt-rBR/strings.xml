@@ -901,4 +901,9 @@
     <string name="policy_edit_group_action">Editar grupo</string>
     <string name="policy_no_search_results">Nenhum nó encontrado</string>
     <string name="resource_usage_percent">%1$d%% usado</string>
+    <string name="singbox_ipv4_only_dns">Resolução DNS somente IPv4</string>
+    <string name="singbox_ipv4_only_dns_summary">Desativa consultas AAAA (ipv4_only) para evitar falhas de fallback em redes sem IPv6</string>
+    <string name="singbox_ipv4_only_dns_enabled">Estratégia DNS alterada para somente IPv4</string>
+    <string name="singbox_ipv4_only_dns_disabled">Estratégia DNS restaurada para preferir IPv4</string>
+    <string name="singbox_ipv4_only_dns_failed">Falha ao alterar estratégia DNS: %1$s</string>
 </resources>

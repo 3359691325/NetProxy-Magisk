@@ -927,4 +927,9 @@
     <string name="policy_edit_group_action">编辑策略组</string>
     <string name="policy_no_search_results">没有匹配的节点</string>
     <string name="resource_usage_percent">已用 %1$d%%</string>
+    <string name="singbox_ipv4_only_dns">仅 IPv4 域名解析</string>
+    <string name="singbox_ipv4_only_dns_summary">关闭 AAAA 记录解析（ipv4_only），避免无 IPv6 网络下回落超时</string>
+    <string name="singbox_ipv4_only_dns_enabled">已开启仅 IPv4 域名解析</string>
+    <string name="singbox_ipv4_only_dns_disabled">已恢复优先 IPv4 域名解析</string>
+    <string name="singbox_ipv4_only_dns_failed">切换 DNS 策略失败：%1$s</string>
 </resources>

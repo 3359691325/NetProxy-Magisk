@@ -897,4 +897,9 @@
     <string name="policy_edit_group_action">Изменить группу</string>
     <string name="policy_no_search_results">Подходящих узлов нет</string>
     <string name="resource_usage_percent">Использовано %1$d%%</string>
+    <string name="singbox_ipv4_only_dns">Только IPv4 для DNS</string>
+    <string name="singbox_ipv4_only_dns_summary">Отключить AAAA-запросы (ipv4_only), чтобы избежать задержек отката в сетях без IPv6</string>
+    <string name="singbox_ipv4_only_dns_enabled">Включён режим DNS только IPv4</string>
+    <string name="singbox_ipv4_only_dns_disabled">Восстановлен режим предпочтения IPv4</string>
+    <string name="singbox_ipv4_only_dns_failed">Не удалось изменить стратегию DNS: %1$s</string>
 </resources>

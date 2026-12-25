@@ -22,6 +22,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** 通过 netproxyd 配置事务驱动 sing-box 配置工作台。 */
 class SingBoxConfigViewModel(
@@ -37,6 +44,10 @@ class SingBoxConfigViewModel(
     private var documentsJob: Job? = null
     private var documentJob: Job? = null
     private val saveMutex = Mutex()
+    private val dnsJson = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
 
     fun refreshDocuments() {
         val request = ++documentsRequest
@@ -216,11 +227,77 @@ class SingBoxConfigViewModel(
         }
     }
 
+    fun refreshDnsStrategy() {
+        viewModelScope.launch {
+            runCatching {
+                val snapshot = repository.readSnapshot(DNS_DOCUMENT_ID)
+                val root = dnsJson.parseToJsonElement(snapshot.content).jsonObject
+                root["dns"]?.jsonObject?.get("strategy")?.jsonPrimitive?.contentOrNull == "ipv4_only"
+            }.onSuccess { ipv4Only ->
+                ensureActive()
+                _state.update {
+                    it.copy(
+                        ipv4OnlyDns = ipv4Only,
+                        hasLoadedDnsStrategy = true,
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+            }
+        }
+    }
+
+    fun setIpv4OnlyDns(enabled: Boolean, onComplete: (Result<Boolean>) -> Unit = {}) {
+        if (_state.value.isUpdatingDnsStrategy) return
+        _state.update { it.copy(isUpdatingDnsStrategy = true) }
+        viewModelScope.launch {
+            val result = runCatching {
+                saveMutex.withLock {
+                    val snapshot = repository.readSnapshot(DNS_DOCUMENT_ID)
+                    val root = dnsJson.parseToJsonElement(snapshot.content).jsonObject
+                    val currentDns = root["dns"]?.jsonObject ?: buildJsonObject {}
+                    val updatedDns = JsonObject(
+                        currentDns.toMutableMap().apply {
+                            put("strategy", JsonPrimitive(if (enabled) "ipv4_only" else "prefer_ipv4"))
+                        }
+                    )
+                    val updatedRoot = JsonObject(
+                        root.toMutableMap().apply {
+                            put("dns", updatedDns)
+                        }
+                    )
+                    val updatedContent = dnsJson.encodeToString(JsonObject.serializer(), updatedRoot)
+                    repository.apply(DNS_DOCUMENT_ID, updatedContent, snapshot.revision)
+                    enabled
+                }
+            }
+            ensureActive()
+            result.onSuccess { applied ->
+                _state.update {
+                    it.copy(
+                        ipv4OnlyDns = applied,
+                        hasLoadedDnsStrategy = true,
+                        isUpdatingDnsStrategy = false,
+                    )
+                }
+                onComplete(Result.success(applied))
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                _state.update { it.copy(isUpdatingDnsStrategy = false) }
+                onComplete(Result.failure(error))
+            }
+        }
+    }
+
     fun restartService() {
         viewModelScope.launch {
             runCatching { serviceRepository.action("restart") }
                 .onFailure { if (it is CancellationException) throw it }
             ensureActive()
         }
+    }
+
+    companion object {
+        private const val DNS_DOCUMENT_ID = "singbox/dns"
     }
 }

@@ -901,4 +901,9 @@
     <string name="policy_edit_group_action">Edit group</string>
     <string name="policy_no_search_results">No matching nodes</string>
     <string name="resource_usage_percent">%1$d%% used</string>
+    <string name="singbox_ipv4_only_dns">IPv4-only DNS resolution</string>
+    <string name="singbox_ipv4_only_dns_summary">Disable AAAA lookups (ipv4_only) to avoid IPv6 fallback timeouts on IPv4-only networks</string>
+    <string name="singbox_ipv4_only_dns_enabled">Switched DNS strategy to IPv4-only</string>
+    <string name="singbox_ipv4_only_dns_disabled">Restored DNS strategy to prefer IPv4</string>
+    <string name="singbox_ipv4_only_dns_failed">Failed to update DNS strategy: %1$s</string>
 </resources>

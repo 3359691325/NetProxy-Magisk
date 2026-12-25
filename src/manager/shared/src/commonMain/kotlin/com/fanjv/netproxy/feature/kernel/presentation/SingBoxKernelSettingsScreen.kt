@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -104,7 +105,10 @@ fun SingBoxKernelSettingsScreen(
     val backdrop = rememberBlurBackdrop()
     val liquidBackdrop = rememberLiquidGlassBackdrop()
 
-    LaunchedEffect(Unit) { viewModel.refreshDocuments() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshDocuments()
+        viewModel.refreshDnsStrategy()
+    }
 
     val configDocuments = state.documents.filter {
         it.category == SingBoxDocumentCategory.Config
@@ -162,6 +166,31 @@ fun SingBoxKernelSettingsScreen(
             }
         }
     }
+    val triggerIpv4OnlyDns: (Boolean) -> Unit = { enabled ->
+        viewModel.setIpv4OnlyDns(enabled) { result ->
+            coroutineScope.launch {
+                val (message, isError) = result.fold(
+                    onSuccess = { applied ->
+                        getString(
+                            if (applied) Res.string.singbox_ipv4_only_dns_enabled
+                            else Res.string.singbox_ipv4_only_dns_disabled
+                        ) to false
+                    },
+                    onFailure = { error ->
+                        getString(
+                            Res.string.singbox_ipv4_only_dns_failed,
+                            error.userMessage(),
+                        ) to true
+                    },
+                )
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    withDismissAction = isError,
+                    duration = if (isError) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+            }
+        }
+    }
 
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
@@ -208,6 +237,28 @@ fun SingBoxKernelSettingsScreen(
                             onUpdateRules = triggerRemoteRulesUpdate,
                             onRestartCore = viewModel::restartService,
                         )
+                    }
+                    item(key = "kernel_ipv4_only_dns") {
+                        AppContentCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 4.dp),
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            SwitchPreference(
+                                title = stringResource(Res.string.singbox_ipv4_only_dns),
+                                summary = stringResource(Res.string.singbox_ipv4_only_dns_summary),
+                                startAction = {
+                                    TelegramIconBadge(
+                                        imageVector = MiuixIcons.Symbol.GlobalVpn.toImageVector(),
+                                        backgroundColor = TelegramBadgeColors.Blue,
+                                    )
+                                },
+                                checked = state.ipv4OnlyDns,
+                                enabled = state.hasLoadedDnsStrategy && !state.isUpdatingDnsStrategy,
+                                onCheckedChange = triggerIpv4OnlyDns,
+                            )
+                        }
                     }
                     if (coreConfigDocuments.isNotEmpty()) {
                         documentSection(

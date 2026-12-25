@@ -191,4 +191,42 @@ class SingBoxConfigViewModelTest {
         assertEquals("save-2", vm.state.value.activeDocumentRevision)
         assertEquals("{\"new\":true}", vm.state.value.activeDocumentContent)
     }
+
+    @Test fun togglesIpv4OnlyDnsStrategyPreservingOtherFields() = runBlocking {
+        var currentContent = """{"dns":{"final":"dns-proxy","optimistic":true,"strategy":"prefer_ipv4"}}"""
+        var revision = "rev-1"
+        val vm = model(this, TestApiTransport { args ->
+            when (args.method) {
+                "GET" -> output(JsonObject(mapOf(
+                    "content" to JsonPrimitive(currentContent),
+                    "revision" to JsonPrimitive(revision),
+                )))
+                "PUT" -> {
+                    currentContent = args.text("content")
+                    revision = "rev-2"
+                    output(JsonObject(mapOf("revision" to JsonPrimitive(revision))))
+                }
+                else -> error("Unexpected command")
+            }
+        })
+        vm.refreshDnsStrategy()
+        finishOperations()
+        assertTrue(vm.state.value.hasLoadedDnsStrategy)
+        assertFalse(vm.state.value.ipv4OnlyDns)
+
+        val enabledResult = CompletableDeferred<Result<Boolean>>()
+        vm.setIpv4OnlyDns(true) { enabledResult.complete(it) }
+        assertTrue(withTimeout(5_000) { enabledResult.await() }.getOrThrow())
+        finishOperations()
+        assertTrue(vm.state.value.ipv4OnlyDns)
+        assertTrue(currentContent.contains("\"strategy\": \"ipv4_only\"") || currentContent.contains("\"strategy\":\"ipv4_only\""))
+        assertTrue(currentContent.contains("\"optimistic\": true") || currentContent.contains("\"optimistic\":true"))
+
+        val disabledResult = CompletableDeferred<Result<Boolean>>()
+        vm.setIpv4OnlyDns(false) { disabledResult.complete(it) }
+        assertFalse(withTimeout(5_000) { disabledResult.await() }.getOrThrow())
+        finishOperations()
+        assertFalse(vm.state.value.ipv4OnlyDns)
+        assertTrue(currentContent.contains("\"strategy\": \"prefer_ipv4\"") || currentContent.contains("\"strategy\":\"prefer_ipv4\""))
+    }
 }
